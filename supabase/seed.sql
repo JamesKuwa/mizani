@@ -33,11 +33,11 @@ where (v.slug in ('sample-tea-farm','sample-naivasha-cottage') and o.slug='nairo
 
 insert into passes (venue_id, title, kind, min_guests, max_guests, price_resident_kes, price_nonres_usd,
                     includes_meals, includes_activities, inclusions, group_eligible)
-select id, 'Picnic + Waterfall Walk for 2','bundle',2,2,450000,6000,true,true,'{Picnic basket,Guided walk}',false from venues where slug='sample-tea-farm'
+select id, 'Picnic + Waterfall Walk for 2','bundle'::pass_kind,2,2,450000,6000,true,true,'{Picnic basket,Guided walk}'::text[],false from venues where slug='sample-tea-farm'
 union all
-select id, 'Sun–Mon Cottage Escape (up to 6)','night_stay',2,6,1800000,22000,false,false,'{1 night,Breakfast}',true from venues where slug='sample-naivasha-cottage'
+select id, 'Sun–Mon Cottage Escape (up to 6)','night_stay'::pass_kind,2,6,1800000,22000,false,false,'{1 night,Breakfast}'::text[],true from venues where slug='sample-naivasha-cottage'
 union all
-select id, 'Beach Club Day Pass','day_pass',1,1,350000,4000,true,false,'{Lunch,Pool,Loungers}',true from venues where slug='sample-diani-day';
+select id, 'Beach Club Day Pass','day_pass'::pass_kind,1,1,350000,4000,true,false,'{Lunch,Pool,Loungers}'::text[],true from venues where slug='sample-diani-day';
 
 insert into pass_inventory (pass_id, visit_date, capacity)
 select p.id, d::date, case when p.kind='night_stay' then 1 else 20 end
