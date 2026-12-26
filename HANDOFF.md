@@ -1,6 +1,6 @@
 # Mizani — Handoff
 
-_Last updated: 2026-12-26 (Step 2)_
+_Last updated: 2026-12-26 (Step 3)_
 
 ## Done
 - **Step 1 — Spec & database** (branch `step-1-spec-database`)
@@ -18,17 +18,22 @@ _Last updated: 2026-12-26 (Step 2)_
   - `deploy.yml`: on push to main → db push, generates function secrets once (callback token, cron secret, voucher keys), sets Daraja secrets from repo secrets, deploys functions to project `kbtrfoztvcaaaknpniyt`.
   - Repo secrets needed: SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD (added), DARAJA_CONSUMER_KEY, DARAJA_CONSUMER_SECRET, DARAJA_PASSKEY (sandbox, from developer.safaricom.co.ke).
 
-## Next — Step 3: Flutter Android app (`mobile/`)
-1. Scaffold Flutter app (package `ke.mizani.app`), supabase_flutter, Google sign-in + email magic link.
-2. Feed: vertical PageView of `feed_venues` reels (video_player, preload next 1–2), filters (origin Nairobi/Mombasa, drive time, budget, road, vibe).
-3. Venue page with resident/non-resident toggle, inclusions, ground truth, passes.
-4. Checkout → `create_booking` RPC → `mpesa-stk` → poll payment → success. Split: `open_split` + share link `/split/<code>`.
-5. Trip Wallet: fetch `voucher`, store in Drift + secure storage, show QR (qr_flutter) + short code offline; verify signature locally.
-6. Thursday Drop tab with countdown, FCM topic subscribe.
-7. GitHub Actions workflow builds release APK (split-per-abi, <30 MB) and uploads artifact.
+- **Deployed**: steps 1–2 merged to main and live on Supabase project `kbtrfoztvcaaaknpniyt` (deploy.yml green). Daraja sandbox secrets set. Live DB has no venues yet (seed is local only).
+- **Step 3 — Flutter Android app** (branch `step-3-flutter-app`, draft PR #7)
+  - `mobile/lib`: Discover reels + filters, Venue (KES/USD toggle, ground truth), Checkout (STK + poll, split link), Trip Wallet (Ed25519 verify offline, QR + backup code), Weekend Drop countdown, Google/email sign-in.
+  - Platform folders generated in CI (`flutter create` + `tool/patch_android.py`: applicationId `ke.mizani.app`, INTERNET, deep link `ke.mizani.app://login-callback`).
+  - `android.yml` builds split-per-ABI release APKs (arm64 ≈ 19.8 MB), artifact `mizani-apk`. Debug-signed for sideloading.
+  - User TODO: Google provider in Supabase + redirect URL `ke.mizani.app://login-callback`; MAPBOX_TOKEN; R2 bucket + repo variable MEDIA_BASE_URL.
+
+## Next — Step 4: Next.js web (`web/`, Cloudflare Pages)
+1. `/split/[code]`: reads `get_split_public`, lists shares, phone field → `mpesa-stk` with `{share_code, contributor_id, phone}`; live progress.
+2. `/merchant`: venue manager login (email+password+TOTP), passes & per-date inventory editor, bookings list, propose drop items, register scanner devices (`register_scanner_device`).
+3. `/scan`: PWA (service worker, html5-qrcode), device id + PIN → `scanner-sync` bootstrap; verify Ed25519 QR offline with cached public key; queue redemptions; sync.
+4. `/corporate`: company/chama groups, members, group bookings, invoices with KRA PIN.
+5. `/admin`: approve venues, resident verifications, payouts, drops.
+Also: app polish (Mapbox offline region, audio packs, FCM topic subscribe, Drift), release signing keystore.
 
 ## Then
-- Step 4: Next.js web (`web/`): `/split/[code]`, `/merchant`, `/corporate`, `/scan` PWA, `/admin`.
 - Step 5: seed real venues, end-to-end test, launch checklist (see SPEC §14).
 
 ## Prompt to continue in another tool
