@@ -13,7 +13,7 @@ grant select on ctx to authenticated;
 -- 1) solo booking as the traveler
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
-create temp table b1 as select (create_booking((select pass_id from ctx),(select d from ctx),1,1,'resident')).*;
+create temp table b1 as select * from create_booking((select pass_id from ctx),(select d from ctx),1,1,'resident');
 reset role;
 
 do $$ declare v record; begin
@@ -50,7 +50,7 @@ create temp table ctx2 as select p.id as pass_id, (current_date + 4) as d from p
 grant select on ctx2 to authenticated;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
-create temp table b2 as select (create_booking((select pass_id from ctx2),(select d from ctx2),4,1,'resident','split')).*;
+create temp table b2 as select * from create_booking((select pass_id from ctx2),(select d from ctx2),4,1,'resident','split');
 do $$ begin
   begin
     perform create_booking((select pass_id from ctx2),(select d from ctx2),2,1,'resident');
