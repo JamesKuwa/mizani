@@ -1,8 +1,8 @@
 -- Mizani — initial schema
 -- Money: integer minor units (KES cents / USD cents). Times: timestamptz (display in Africa/Nairobi).
 
-create extension if not exists postgis;
-create extension if not exists pgcrypto;
+create extension if not exists postgis with schema extensions;
+create extension if not exists pgcrypto with schema extensions;
 
 -- ───────────── Enums ─────────────
 create type user_role        as enum ('traveler','venue_manager','gate_scanner','corporate_admin','admin');
