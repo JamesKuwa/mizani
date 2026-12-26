@@ -82,8 +82,9 @@ do $$ begin
 end $$;
 
 -- 6) public split page works for anon
+select set_config('test.code', (select share_code from split_groups where booking_id=(select id from b2)), true);
 set local role anon;
-do $$ begin assert (get_split_public((select share_code from split_groups where booking_id=(select id from b2)))->>'status') = 'confirmed'; end $$;
+do $$ begin assert (get_split_public(current_setting('test.code'))->>'status') = 'confirmed', 'public split page'; end $$;
 reset role;
 
 -- 7) hold expiry releases inventory
