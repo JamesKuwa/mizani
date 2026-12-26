@@ -1,0 +1,96 @@
+-- End-to-end DB test: hold → pay → confirm → redeem, oversell guard, split-pay.
+\set ON_ERROR_STOP 1
+begin;
+
+insert into auth.users (id, email, raw_user_meta_data, aud, role)
+values ('00000000-0000-0000-0000-000000000001','t@mizani.test','{"full_name":"Test Traveler"}','authenticated','authenticated');
+
+create temp table ctx as
+select p.id as pass_id, p.venue_id, (current_date + 3) as d
+from passes p where p.title = 'Beach Club Day Pass';
+grant select on ctx to authenticated;
+
+-- 1) solo booking as the traveler
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+create temp table b1 as select (create_booking((select pass_id from ctx),(select d from ctx),1,1,'resident')).*;
+reset role;
+
+do $$ declare v record; begin
+  select * into v from pass_inventory where pass_id=(select pass_id from ctx) and visit_date=(select d from ctx);
+  assert v.held = 1, 'held should be 1';
+  assert (select status from b1) = 'held', 'booking held';
+  assert (select total_kes from b1) = 350000, 'price 3,500 KES';
+end $$;
+
+-- 2) payment success confirms + moves held→sold, idempotent replay
+insert into payments (booking_id, phone, amount_kes, idempotency_key, status, checkout_request_id)
+select id, '+254700000000', 350000, 'k1', 'pending', 'ws_CO_1' from b1;
+select apply_payment_success('ws_CO_1','QWE123',350000,'{}');
+select apply_payment_success('ws_CO_1','QWE123',350000,'{}');
+do $$ declare v record; begin
+  select * into v from pass_inventory where pass_id=(select pass_id from ctx) and visit_date=(select d from ctx);
+  assert v.held = 0 and v.sold = 1, 'sold should be 1';
+  assert (select status from bookings where id=(select id from b1)) = 'confirmed', 'confirmed';
+  assert (select paid_kes from bookings where id=(select id from b1)) = 350000, 'no double count';
+end $$;
+
+-- 3) redeem once, second scan flagged
+insert into scanner_devices (id, venue_id, label, device_hash, pin_hash)
+select '00000000-0000-0000-0000-0000000000d1', venue_id, 'Gate 1', 'h1', crypt('123456', gen_salt('bf')) from ctx;
+do $$ begin
+  assert verify_scanner('00000000-0000-0000-0000-0000000000d1','123456') is not null, 'pin ok';
+  assert verify_scanner('00000000-0000-0000-0000-0000000000d1','000000') is null, 'bad pin rejected';
+  assert redeem_booking((select id from b1),'00000000-0000-0000-0000-0000000000d1', now()) = 'ok', 'first scan ok';
+  assert redeem_booking((select id from b1),'00000000-0000-0000-0000-0000000000d1', now()) = 'already_redeemed', 'double scan blocked';
+end $$;
+
+-- 4) oversell guard: capacity 1 night stay
+create temp table ctx2 as select p.id as pass_id, (current_date + 4) as d from passes p where p.kind = 'night_stay' limit 1;
+grant select on ctx2 to authenticated;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+create temp table b2 as select (create_booking((select pass_id from ctx2),(select d from ctx2),4,1,'resident','split')).*;
+do $$ begin
+  begin
+    perform create_booking((select pass_id from ctx2),(select d from ctx2),2,1,'resident');
+    raise exception 'should have been sold out';
+  exception when others then
+    assert sqlerrm = 'sold_out', 'expected sold_out, got ' || sqlerrm;
+  end;
+end $$;
+
+-- 5) split into 4 equal shares + 5% fee each
+select open_split((select id from b2), jsonb_build_array(
+  jsonb_build_object('phone','+254711000001','name','A','share_kes',450000),
+  jsonb_build_object('phone','+254711000002','name','B','share_kes',450000),
+  jsonb_build_object('phone','+254711000003','name','C','share_kes',450000),
+  jsonb_build_object('phone','+254711000004','name','D','share_kes',450000)));
+reset role;
+
+insert into payments (booking_id, contributor_id, phone, amount_kes, idempotency_key, status, checkout_request_id)
+select s.booking_id, c.id, c.phone, c.share_kes + c.fee_kes, 'split-'||c.phone, 'pending', 'ws_SP_'||c.phone
+from split_contributors c join split_groups s on s.id = c.split_id where s.booking_id = (select id from b2);
+
+select apply_payment_success('ws_SP_'||phone,'R'||right(phone,4), share_kes+fee_kes,'{}')
+from split_contributors where phone in ('+254711000001','+254711000002','+254711000003');
+do $$ begin assert (select status from bookings where id=(select id from b2)) = 'collecting', '3/4 paid still collecting'; end $$;
+select apply_payment_success('ws_SP_+254711000004','R0004', 472500,'{}');
+do $$ begin
+  assert (select status from bookings where id=(select id from b2)) = 'confirmed', 'all paid → confirmed';
+  assert (select paid_kes from bookings where id=(select id from b2)) = 1890000, '18,000 + 5% = 18,900 KES';
+end $$;
+
+-- 6) public split page works for anon
+set local role anon;
+do $$ begin assert (get_split_public((select share_code from split_groups where booking_id=(select id from b2)))->>'status') = 'confirmed'; end $$;
+reset role;
+
+-- 7) hold expiry releases inventory
+update bookings set status='held', hold_expires_at = now() - interval '1 minute' where id = (select id from b2);
+update pass_inventory set held = held + 1, sold = sold - 1 where pass_id=(select pass_id from ctx2) and visit_date=(select d from ctx2);
+do $$ begin assert expire_holds() >= 1; end $$;
+do $$ begin assert (select held from pass_inventory where pass_id=(select pass_id from ctx2) and visit_date=(select d from ctx2)) = 0, 'released'; end $$;
+
+select 'ALL BOOKING TESTS PASSED' as result;
+rollback;
