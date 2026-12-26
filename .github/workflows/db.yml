@@ -1,0 +1,20 @@
+name: Database migrations
+on:
+  push:
+    paths: ['supabase/**', '.github/workflows/db.yml']
+  pull_request:
+    paths: ['supabase/**']
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start local Supabase and apply migrations + seed
+        run: supabase db start
+      - name: Smoke test
+        run: |
+          supabase db reset
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -c "select count(*) as venues from feed_venues;"
