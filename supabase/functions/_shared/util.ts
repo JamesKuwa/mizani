@@ -63,8 +63,11 @@ export function b64url(bytes: Uint8Array): string {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-export function fromB64(s: string): Uint8Array {
+export function fromB64(s: string): Uint8Array<ArrayBuffer> {
   const norm = s.replace(/-/g, "+").replace(/_/g, "/");
   const pad = norm + "===".slice((norm.length + 3) % 4);
-  return Uint8Array.from(atob(pad), (c) => c.charCodeAt(0));
+  const bin = atob(pad);
+  const out = new Uint8Array(new ArrayBuffer(bin.length));
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
 }
