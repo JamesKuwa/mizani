@@ -1,0 +1,7 @@
+project_id = "mizani"
+
+[db]
+major_version = 15
+
+[auth]
+site_url = "http://localhost:3000"
