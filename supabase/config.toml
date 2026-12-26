@@ -5,3 +5,18 @@ major_version = 15
 
 [auth]
 site_url = "http://localhost:3000"
+
+[functions.mpesa-stk]
+verify_jwt = false      # split-pay page pays without an account; function checks auth itself
+
+[functions.mpesa-callback]
+verify_jwt = false      # Safaricom calls this; protected by secret token in URL
+
+[functions.voucher]
+verify_jwt = false      # GET public key is public; POST checks the user JWT itself
+
+[functions.scanner-sync]
+verify_jwt = false      # gate devices authenticate with device id + PIN
+
+[functions.drop-release]
+verify_jwt = false      # pg_cron calls with CRON_SECRET bearer

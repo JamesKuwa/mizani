@@ -1,20 +1,21 @@
-name: Database migrations
+name: Database & functions
 on:
   push:
     paths: ['supabase/**', '.github/workflows/db.yml']
   pull_request:
     paths: ['supabase/**']
 jobs:
-  migrate:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
-        with:
-          version: latest
-      - name: Start local Supabase and apply migrations + seed
+        with: { version: latest }
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - name: Type-check Edge Functions
+        run: for f in supabase/functions/*/index.ts; do deno check "$f"; done
+      - name: Start database, apply migrations + seed
         run: supabase db start
-      - name: Smoke test
-        run: |
-          supabase db reset
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -c "select count(*) as venues from feed_venues;"
+      - name: Booking flow tests
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/booking_flow.sql
