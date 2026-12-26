@@ -1,6 +1,6 @@
 # Mizani — Handoff
 
-_Last updated: 2026-12-26 (Step 1)_
+_Last updated: 2026-12-26 (Step 2)_
 
 ## Done
 - **Step 1 — Spec & database** (branch `step-1-spec-database`)
@@ -11,16 +11,23 @@ _Last updated: 2026-12-26 (Step 1)_
   - `supabase/seed.sql`: 3 sample venues (Central, Rift, Coast), passes, 30 days inventory, 2 add-ons.
   - CI: `.github/workflows/db.yml` boots Supabase and applies migrations + seed.
 
-## Next — Step 2: Edge Functions (Deno/TypeScript, `supabase/functions/`)
-1. `mpesa-stk` — validate booking/contributor, +254 phone, idempotency key, Daraja OAuth + STK Push, insert `payments`.
-2. `mpesa-callback` — parse Daraja callback, mark failed/timeout or call `apply_payment_success`; then if confirmed, call voucher signing.
-3. `voucher-sign` — Ed25519 sign `{v,b,p,ve,d,g,n,x}`; return token; expose `/voucher-public-key`.
-4. `scanner-sync` — verify device id + PIN session, batch-call `redeem_booking`.
-5. `drop-release` — cron at Thu 12:00 EAT: send FCM to all tokens, set `notified`.
-6. Secrets: `DARAJA_CONSUMER_KEY`, `DARAJA_CONSUMER_SECRET`, `DARAJA_SHORTCODE`, `DARAJA_PASSKEY`, `DARAJA_ENV=sandbox`, `VOUCHER_ED25519_PRIVATE_KEY`, `FCM_SERVICE_ACCOUNT`.
+- **Step 2 — Edge Functions** (branch `step-2-edge-functions`, PR #2 stacked on #1)
+  - `mpesa-stk`, `mpesa-callback` (token-protected), `voucher` (Ed25519 sign + public key), `scanner-sync` (device+PIN, bootstrap + batch redeem), `drop-release` (FCM topic `thursday-drop`).
+  - Migrations 004 (scanner register/verify, bcrypt PIN) and 005 (pg_cron expire-holds every minute).
+  - `supabase/tests/booking_flow.sql`: hold→pay→confirm→redeem, double scan, oversell, 4-way split + 5% fee, public split page, hold expiry. Runs in CI.
+  - `deploy.yml`: on push to main → db push, generates function secrets once (callback token, cron secret, voucher keys), sets Daraja secrets from repo secrets, deploys functions to project `kbtrfoztvcaaaknpniyt`.
+  - Repo secrets needed: SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD (added), DARAJA_CONSUMER_KEY, DARAJA_CONSUMER_SECRET, DARAJA_PASSKEY (sandbox, from developer.safaricom.co.ke).
+
+## Next — Step 3: Flutter Android app (`mobile/`)
+1. Scaffold Flutter app (package `ke.mizani.app`), supabase_flutter, Google sign-in + email magic link.
+2. Feed: vertical PageView of `feed_venues` reels (video_player, preload next 1–2), filters (origin Nairobi/Mombasa, drive time, budget, road, vibe).
+3. Venue page with resident/non-resident toggle, inclusions, ground truth, passes.
+4. Checkout → `create_booking` RPC → `mpesa-stk` → poll payment → success. Split: `open_split` + share link `/split/<code>`.
+5. Trip Wallet: fetch `voucher`, store in Drift + secure storage, show QR (qr_flutter) + short code offline; verify signature locally.
+6. Thursday Drop tab with countdown, FCM topic subscribe.
+7. GitHub Actions workflow builds release APK (split-per-abi, <30 MB) and uploads artifact.
 
 ## Then
-- Step 3: Flutter app (`mobile/`) + GitHub Actions APK build.
 - Step 4: Next.js web (`web/`): `/split/[code]`, `/merchant`, `/corporate`, `/scan` PWA, `/admin`.
 - Step 5: seed real venues, end-to-end test, launch checklist (see SPEC §14).
 
