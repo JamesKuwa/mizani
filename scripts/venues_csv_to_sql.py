@@ -20,6 +20,8 @@ insert into regions (slug, name) values
  ('rift','Rift Valley'), ('coast','Coast')
 on conflict (slug) do nothing;""")
 for r in rows:
+    if not r['published_price_kes'] or not r['budget']:
+        print(f"skip {r['slug']}: no verified published price", file=sys.stderr); continue
     vibes = "{" + ",".join(v.strip() for v in r["vibes"].split(";") if v.strip()) + "}"
     notes = r["road_notes"]
     out.append(f"""
