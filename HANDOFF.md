@@ -1,6 +1,6 @@
 # Mizani — Handoff
 
-_Last updated: 2026-12-27 (PRs #7 and #8 merged; Step 5 started on step-5-launch)_
+_Last updated: 2026-12-27 (Step 6: Expo app rebuild on step-6-expo-app, draft PR #10)_
 
 ## Done
 - **Step 1 — Spec & database** (branch `step-1-spec-database`)
@@ -58,6 +58,27 @@ _Last updated: 2026-12-27 (PRs #7 and #8 merged; Step 5 started on step-5-launch
 - Decision: no automated Daraja end-to-end test against the live project yet: it would need a fake live venue in production, which breaks the no-fictional-data rule. Run the manual end-to-end section of docs/LAUNCH_CHECKLIST.md with the first signed venue (sandbox first).
 - 2026-12-27: `docs/PLAY_STORE.md` (listing text, Data safety table from the code: no location, no analytics or ads; payments policy; release steps incl. AAB and the 12-tester closed test) and `docs/LAUNCH_CHECKLIST.md` (business/legal, payments, per-venue, infrastructure, end-to-end, Play).
 - 2026-12-27: `delete-account` Edge Function (verify_jwt): refuses while an upcoming booking exists; erases name, phone, FCM token, holder names, split names, memberships, staff links, resident ID images; keeps booking/payment records unnamed (tax law); soft-deletes the auth user. App: Me → Delete my account + Privacy policy link. Web: `/account/delete` (Play needs a web deletion link), `/privacy`.
+
+## Step 6 — Expo app rebuild (branch `step-6-expo-app`, draft PR #10, stacked on step-5-launch)
+- **Why**: the Flutter app (`mobile/`) worked but was a design-less shell. The owner supplied four Expo repos (in the workspace `ext/`, not in git): Kaa (Expo SDK 58, expo-router, Supabase), Travel Journal, Wildly and Maps Reimagined, and asked for a real, designed app on the same backend.
+- **Brand**: logo A chosen by the owner 2026-12-27. Assets in `app/assets/` (icon, adaptive icon fg/bg/monochrome, splash, favicon, `mark-trim.png` for in-app lockup). Palette in `app/src/theme.ts`: terracotta #B8441F, cream #F6EFE3, saffron #E8A33D, ink #2A1A14, muted #8A766B, success #2F7D4F. Web PWA icons (`web/public/icon-192.png`, `icon-512.png`) replaced with the logo.
+- **Done (2026-12-27)**:
+  - `app/` Expo app: name Mizani, scheme + Android package `ke.mizani.app`, deep link `ke.mizani.app://login-callback` (route `src/app/login-callback.tsx`), version 0.7.0 / versionCode 7.
+  - Data layer `src/lib/api.ts` over our schema (feed_venues, venues+passes, pass_inventory, fx_rates, create_booking, open_split, get_split_public, mpesa-stk with Idempotency-Key, payments polling, voucher GET/POST, delete-account, flash drops) + OSRM driving route. Network-first with AsyncStorage fallback.
+  - `src/lib/voucher.ts`: offline Ed25519 verify (@noble/ed25519 v3, sync sha512 from @noble/hashes because Hermes has no WebCrypto); tested against WebCrypto-signed tokens. `src/lib/wallet.ts`: Trip Wallet in AsyncStorage (passes + public key), synced on sign-in, focus and pull-to-refresh.
+  - `src/lib/auth.tsx`: Google OAuth + email magic link, PKCE. Browsing needs no account; checkout shows the sign-in panel inline.
+  - Screens: Discover (origin Nairobi/Mombasa, region chips, vibe/budget sheet, honest empty state since all venues are drafts), Venue (parallax hero, resident KES / non-resident USD with fx, road notes, map with route + Directions), Checkout (single-date calendar from pass_inventory, guests, holder name, M-Pesa phone, STK + 3 s polling up to ~2 min, PayStatus + confetti, split with friends → open_split → share `/split/<code>` link), Trip Wallet (Wallet-style deck, QR from the signed token, backup code, call gate / directions), Weekend Drop (countdown to Thu 12:00 Nairobi, live deals → checkout with drop id and date), Me (sign-in, privacy https://mizani.pages.dev/privacy/, delete account).
+  - Venue covers: real thumbnail from R2 when `EXPO_PUBLIC_MEDIA_BASE_URL` is set and a thumbnail exists, otherwise a region gradient. Never stock photos. No sample venues.
+  - Map: MapLibre in a WebView; Mapbox Outdoors raster tiles when `EXPO_PUBLIC_MAPBOX_TOKEN` is set, else OpenFreeMap.
+  - CI `.github/workflows/expo-android.yml` (push to step-6-expo-app touching app/**, or manual): Node 20, `npm ci`, `npx tsc --noEmit`, `npx expo prebuild -p android --no-install`, Java 17, `./gradlew assembleRelease` (arm64-v8a + armeabi-v7a), artifact `mizani-expo-apk`. Anon key from the Supabase CLI; MAPBOX_TOKEN / MEDIA_BASE_URL / WEB_BASE_URL passed as EXPO_PUBLIC_*. Release signing via `scripts/expo_release_signing.py` when ANDROID_KEYSTORE_BASE64 exists, else debug-signed.
+  - Not copied on purpose: Kaa's signing keystore and seed.json listings, Wildly's Wikimedia photos, Travel Journal's portrait/AI characters.
+- **Next**:
+  1. Owner: install the APK from the `mizani-expo-apk` artifact and review the design on a phone.
+  2. Port what the Flutter app has and Expo doesn't yet: audio packs (my_audio_packs + audio-pack function, offline playback with expo-audio), FCM push (topic thursday-drop, token to profiles.fcm_token), offline map tiles for the Wallet, 15-second reels in the feed (expo-video) once media exists.
+  3. Release AAB job on manual runs (`bundleRelease`) like android.yml, then retire `mobile/` and android.yml once the owner approves the switch.
+  4. Phone number prefill from profiles.phone; resident verification upload.
+- **Prompt to continue (Step 6)**:
+  > Continue Mizani Step 6 on branch `step-6-expo-app` (draft PR #10). The Expo app is in `app/` (SDK 58, expo-router, routes in `app/src/app`, data in `app/src/lib/api.ts`). Read `app/AGENTS.md` (check docs.expo.dev/versions/v58.0.0, not memory), HANDOFF.md and docs/SPEC.md. Keep money in KES cents, times in Africa/Nairobi, no fictional venues. Next: port audio packs, FCM push and offline map tiles from `mobile/lib/services/*`, add an AAB job to expo-android.yml, run `npx tsc --noEmit` locally and keep CI green.
 
 ## Earlier next-steps for Step 4 (all done)
 1. `/split/[code]`: DONE (see above).
