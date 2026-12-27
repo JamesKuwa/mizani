@@ -1,6 +1,6 @@
 # Mizani — Handoff
 
-_Last updated: 2026-12-27 (Step 4: /split and /scan done)_
+_Last updated: 2026-12-27 (Step 4: /split, /scan, /merchant done)_
 
 ## Done
 - **Step 1 — Spec & database** (branch `step-1-spec-database`)
@@ -41,10 +41,12 @@ _Last updated: 2026-12-27 (Step 4: /split and /scan done)_
 ## Step 4 — Next.js web (branch `step-4-web`, stacked on step-3-flutter-app)
 - 2026-12-27: `web/` scaffolded: Next.js 15 static export (`output: 'export'`, trailingSlash) for Cloudflare Pages free tier. `/split/<code>` served by `public/_redirects` → `/split/` and read client-side; it reads `get_split_public`, refreshes every 5 s, and each unpaid share has a phone field → `mpesa-stk` `{share_code, contributor_id, phone}` with an Idempotency-Key. Money via `lib/format.ts` (KES cents, Africa/Nairobi). `.github/workflows/web.yml` builds with the anon key from the Supabase CLI and deploys with wrangler only when repo secrets CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID exist (Pages project `mizani`, matches the app's WEB_BASE_URL https://mizani.pages.dev).
 - 2026-12-27: `/scan` offline gate scanner PWA. `lib/scanner.ts`: device ID + PIN → `scanner-sync` bootstrap caches venue, the voucher PUBLIC key and today+2 days of bookings in localStorage; QR verified offline with @noble/ed25519 (`verifyAsync`, tested against WebCrypto-signed tokens), checks venue, visit date = today in Africa/Nairobi, expiry; double scans blocked locally; redemptions queued and synced every 30 s / on reconnect (server results like already_redeemed shown as conflicts). Backup 8-char code checked against the cache. Camera via html5-qrcode (lazy-loaded). `public/sw.js` caches the shell so /scan/ opens with no signal; `public/manifest.webmanifest` (icons still to add).
+- 2026-12-27: migration `20261227000013_merchant_guards.sql` (live): `is_venue_staff()` now requires an aal2 (TOTP) session, so every staff RLS policy and `register_scanner_device` need MFA; `my_staff_venues()` lists a user's venues before MFA; trigger `venues_staff_guard` stops staff changing status, commission_bps, slug or region (admins and server-side jobs unaffected); `pass_inventory` column grants let staff set capacity only (held/sold move only through booking functions). Tests in booking_flow.sql §9.
+- 2026-12-27: `/merchant` portal. `lib/auth.tsx`: email + password, set/reset password by email link, TOTP enrol (QR + key) and verify, then aal2. Tabs: Passes & dates (prices, pause/activate, per-date capacity grid with sold/held, bulk capacity), Bookings (next 30 days), Gate scanners (create device with a random 6-digit PIN shown once, enable/disable), Venue details (description, address, gate/emergency phones, road and parking notes, best season). gate_scanner role sees passes + bookings read-only. Staff accounts are created by Mizani (admin adds venue_staff rows); there is no public sign-up. Drop proposals left out: staff can't read unreleased drops under current RLS; add with /admin.
 
 ## Next — rest of Step 4
 1. `/split/[code]`: DONE (see above).
-2. `/merchant`: venue manager login (email+password+TOTP), passes & per-date inventory editor, bookings list, propose drop items, register scanner devices (`register_scanner_device`).
+2. `/merchant`: DONE (see above) except proposing drop items (needs a way for staff to see upcoming drops; do with /admin).
 3. `/scan`: DONE (see above). Add app icons to the manifest.
 4. `/corporate`: company/chama groups, members, group bookings, invoices with KRA PIN.
 5. `/admin`: approve venues, resident verifications, payouts, drops.
@@ -66,11 +68,11 @@ Also: app polish (Mapbox offline region, audio packs, FCM topic subscribe, Drift
 > 3. Flutter app: IN PROGRESS (branch step-3-flutter-app, draft PR #7). Done: feed, venue, checkout, split-pay, offline wallet, Weekend Drop, sign-in, Mapbox offline maps; v0.2.0 APK build PASSED; sample venues removed (migration 006, live); real venues imported as status='draft' via scripts/venues_csv_to_sql.py: batch 1 (10, migration 007), batch 2 (10 incl. Fisherman's Camp, migrations 008-009), batch 3 (9, migration 010), batch 4 coast (10, migration 011, live and green). 39 draft venues total. db-push-live.yml applies migrations from non-main branches to the live project.
 >    Audio packs done (v0.4.0+4: my_audio_packs() migration 012, audio-pack signed-URL function, offline just_audio player; no audio uploaded yet, real recordings only).
 >    Left: FCM topic subscribe (needs Firebase project, package ke.mizani.app, + google-services.json from owner). Drift offline cache done (v0.3.0 APK build passed, CI green, Supabase CLI pinned 3.8.0). Release signing is wired (owner adds keystore secrets).
-> 4. Next.js web: IN PROGRESS (branch step-4-web, draft PR stacked on step-3-flutter-app). Done: static-export scaffold for Cloudflare Pages, /split/[code] (live progress, M-Pesa STK per share), /scan (offline PWA, Ed25519 verify with cached public key, queued sync, backup codes), web.yml (deploys when Cloudflare secrets exist). Left: /merchant, /corporate (KRA PIN invoices), /admin, web checkout for audio packs.
+> 4. Next.js web: IN PROGRESS (branch step-4-web, draft PR stacked on step-3-flutter-app). Done: static-export scaffold for Cloudflare Pages, /split/[code] (live progress, M-Pesa STK per share), /scan (offline PWA, Ed25519 verify with cached public key, queued sync, backup codes), /merchant (email+password+TOTP; aal2 enforced in RLS by migration 013; passes, per-date capacity, bookings, gate devices, venue details), web.yml (deploys when Cloudflare secrets exist). Left: /corporate (KRA PIN invoices), /admin, web checkout for audio packs.
 > 5. Test and launch: NOT STARTED. Daraja sandbox end-to-end tests, production keys, Play Store listing, ODPC and privacy policy.
 >
 > DO NEXT, IN ORDER
-> - Stage 4 pages in order: /merchant, /corporate, /admin (incl. adding audio-pack addons), then web checkout for add-ons.
+> - Stage 4 pages in order: /corporate, /admin (incl. adding audio-pack addons), then web checkout for add-ons.
 > - FCM topic subscribe once the owner shares google-services.json (CI writes it from a repo secret), then wrap stage 3; then stage 5.
 > - Recheck before any venue goes live: KWS fees (LN 160/2025) are under a High Court conservatory order but still charged on KWSPay.
 >
