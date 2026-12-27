@@ -23,3 +23,6 @@ verify_jwt = false      # pg_cron calls with CRON_SECRET bearer
 
 [functions.audio-pack]
 verify_jwt = true       # signed-in travellers only; entitlement checked via my_audio_packs()
+
+[functions.delete-account]
+verify_jwt = true

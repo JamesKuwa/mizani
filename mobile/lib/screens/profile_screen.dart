@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
 
@@ -53,6 +54,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _deleteAccount() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Delete your account?'),
+        content: const Text('Your name, phone, group memberships and any ID images are erased and you are signed out. '
+            'Payment records are kept as the law requires, without your name. You can\'t delete while you have an upcoming booking.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete', style: TextStyle(color: Colors.red))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await Supabase.instance.client.functions.invoke('delete-account', body: {'confirm': 'DELETE'});
+      await auth.signOut();
+      if (mounted) setState(() => msg = 'Your account was deleted.');
+    } on FunctionException catch (e) {
+      final code = (e.details is Map) ? (e.details as Map)['error'] : null;
+      setState(() => msg = code == 'active_bookings'
+          ? 'You have an upcoming booking. Delete your account after your visit.'
+          : 'Couldn\'t delete your account. Try again.');
+    } catch (_) {
+      setState(() => msg = 'Couldn\'t delete your account. Try again.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = auth.currentUser;
@@ -63,6 +92,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Text(user.email ?? user.phone ?? 'Signed in', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 24),
           OutlinedButton(onPressed: () => auth.signOut(), child: const Text('Sign out')),
+          const SizedBox(height: 32),
+          TextButton(onPressed: _deleteAccount, child: const Text('Delete my account', style: TextStyle(color: Colors.red))),
+          const SizedBox(height: 8),
+          TextButton(onPressed: () => launchUrl(Uri.parse('${Config.webBaseUrl}/privacy/')), child: const Text('Privacy policy')),
         ] else ...[
           const Text('Sign in to book passes, split with friends and keep your offline wallet.'),
           const SizedBox(height: 24),
