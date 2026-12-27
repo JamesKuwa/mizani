@@ -1,6 +1,6 @@
 # Mizani — Handoff
 
-_Last updated: 2026-12-27 (Step 3 + maps)_
+_Last updated: 2026-12-27 (Step 3: samples removed, venue batch 1 in research)_
 
 ## Done
 - **Step 1 — Spec & database** (branch `step-1-spec-database`)
@@ -24,7 +24,8 @@ _Last updated: 2026-12-27 (Step 3 + maps)_
   - Platform folders generated in CI (`flutter create` + `tool/patch_android.py`: applicationId `ke.mizani.app`, INTERNET, deep link `ke.mizani.app://login-callback`).
   - `android.yml` builds split-per-ABI release APKs (arm64 ≈ 19.8 MB), artifact `mizani-apk`. Debug-signed for sideloading.
   - 2026-12-27: Mapbox wired in (flutter_map + Mapbox raster tiles, `MAPBOX_TOKEN` secret passed via --dart-define). Venue page map + Directions; Trip Wallet saves an offline pack per pass (Directions API route from Nairobi/Mombasa + ~450 tiles) — `lib/services/offline_map.dart`, `lib/widgets/venue_map.dart`. Caveat: before launch, check Mapbox ToS on caching raster tiles; switch to mapbox_maps_flutter offline regions if needed.
-  - Seed: `.github/workflows/seed-samples.yml` loaded the 3 fictional sample venues into the live DB (run succeeded). Version 0.2.0+2; APK run 52051761710 was building at handoff — download artifact `mizani-apk` from Actions.
+  - v0.2.0+2 APK build PASSED (run 52051761710, artifact `mizani-apk`, 19.3 MB zip).
+  - 2026-12-27: sample venues removed. Migration `20261227000006_remove_sample_venues.sql` deletes the 3 `sample-*` venues + linked bookings/payments/passes/inventory/drive times and the 2 fictional add-ons. `seed.sql` now holds only origin cities, regions, fx. Booking tests use `supabase/tests/fixtures.sql` (TEST venues, loaded inside the test transaction and rolled back). `seed-samples.yml` replaced by `db-push-live.yml` (pushes pending migrations from non-main branches to the live project, no seed).
   - Done by user: Google provider in Supabase, MAPBOX_TOKEN. Still TODO: R2 bucket + repo variable MEDIA_BASE_URL.
 
 ## Real venues (user decision 2026-12-27: NO sample venues; research our own real venues, step by step, batches of 10)
