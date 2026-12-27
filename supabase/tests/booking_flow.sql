@@ -182,6 +182,7 @@ reset role;
 -- 11) admin needs aal2; reviews a resident verification
 insert into auth.users (id, email, aud, role)
 values ('00000000-0000-0000-0000-0000000000ad','admin@mizani.test','authenticated','authenticated');
+select set_config('request.jwt.claims', '', true); -- act as the server (no auth.uid) to grant admin
 update profiles set role = 'admin' where id = '00000000-0000-0000-0000-0000000000ad';
 insert into resident_verifications (user_id, doc_type, storage_path, status)
 values ('00000000-0000-0000-0000-000000000009','national_id','00000000-0000-0000-0000-000000000009/id.jpg','pending');
