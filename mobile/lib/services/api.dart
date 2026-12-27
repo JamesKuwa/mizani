@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models.dart';
+import 'cache.dart';
 
 final sb = Supabase.instance.client;
 
@@ -30,13 +31,20 @@ class Api {
       q = q.inFilter('road', allowed);
     }
     if (f.vibe != null) q = q.contains('vibes', [f.vibe!]);
-    final rows = await q.order('drive_minutes');
-    return rows.map<FeedVenue>((r) => FeedVenue.fromJson(r)).toList();
+    final key = 'feed:${f.origin}:${f.maxMinutes}:${f.budget}:${f.road}:${f.vibe}';
+    return Cache.netFirst<List<FeedVenue>>(
+      key,
+      () => q.order('drive_minutes'),
+      (rows) => (rows as List).map<FeedVenue>((r) => FeedVenue.fromJson(Map<String, dynamic>.from(r as Map))).toList(),
+    );
   }
 
   static Future<Venue> venue(String id) async {
-    final r = await sb.from('venues').select('*, passes(*)').eq('id', id).single();
-    return Venue.fromJson(r);
+    return Cache.netFirst<Venue>(
+      'venue:$id',
+      () => sb.from('venues').select('*, passes(*)').eq('id', id).single(),
+      (r) => Venue.fromJson(Map<String, dynamic>.from(r as Map)),
+    );
   }
 
   /// Venue coordinates come from the feed_venues view (PostGIS → lat/lng).
@@ -101,12 +109,15 @@ class Api {
   static Future<List<Booking>> myBookings() async {
     final uid = sb.auth.currentUser?.id;
     if (uid == null) return [];
-    final r = await sb
-        .from('bookings')
-        .select('*, passes(title), venues(name, gate_phone, emergency_phone, road_notes)')
-        .eq('user_id', uid)
-        .order('visit_date');
-    return r.map<Booking>((e) => Booking.fromJson(e)).toList();
+    return Cache.netFirst<List<Booking>>(
+      'bookings:$uid',
+      () => sb
+          .from('bookings')
+          .select('*, passes(title), venues(name, gate_phone, emergency_phone, road_notes)')
+          .eq('user_id', uid)
+          .order('visit_date'),
+      (r) => (r as List).map<Booking>((e) => Booking.fromJson(Map<String, dynamic>.from(e as Map))).toList(),
+    );
   }
 
   static Future<Map<String, dynamic>> voucher(String bookingId) async {

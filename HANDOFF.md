@@ -27,6 +27,7 @@ _Last updated: 2026-12-27 (Step 3: samples removed, venue batch 1 in research)_
   - v0.2.0+2 APK build PASSED (run 52051761710, artifact `mizani-apk`, 19.3 MB zip).
   - 2026-12-27: sample venues removed. Migration `20261227000006_remove_sample_venues.sql` deletes the 3 `sample-*` venues + linked bookings/payments/passes/inventory/drive times and the 2 fictional add-ons. `seed.sql` now holds only origin cities, regions, fx. Booking tests use `supabase/tests/fixtures.sql` (TEST venues, loaded inside the test transaction and rolled back). `seed-samples.yml` replaced by `db-push-live.yml` (pushes pending migrations from non-main branches to the live project, no seed).
   - 2026-12-27: release signing wired. `android.yml` writes `android/key.properties` + `upload-keystore.jks` from repo secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD (+ optional ANDROID_KEY_PASSWORD, ANDROID_KEY_ALIAS, default `upload`); `tool/patch_android.py` then switches the release build to that key. Without the secrets the APK stays debug-signed. OWNER: create the key once with `keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`, keep it backed up (Play needs the same key forever), then add `base64 -w0 upload-keystore.jks` and the password as repo secrets.
+  - 2026-12-27: Drift offline cache (v0.3.0+3). `lib/services/cache.dart` keeps the last good feed (per filter), venue pages and My Bookings in SQLite (`mizani_cache`, raw `kv` table, no codegen); `Api.feed`, `Api.venue`, `Api.myBookings` are network-first with cache fallback.
   - Done by user: Google provider in Supabase, MAPBOX_TOKEN. Still TODO: R2 bucket + repo variable MEDIA_BASE_URL.
 
 ## Real venues (user decision 2026-12-27: NO sample venues; research our own real venues, step by step, batches of 10)
@@ -57,13 +58,13 @@ Also: app polish (Mapbox offline region, audio packs, FCM topic subscribe, Drift
 > 1. Spec + schema: DONE (PR #1).
 > 2. Edge functions: DONE (PRs #2 to #6, deployed).
 > 3. Flutter app: IN PROGRESS (branch step-3-flutter-app, draft PR #7). Done: feed, venue, checkout, split-pay, offline wallet, Weekend Drop, sign-in, Mapbox offline maps; v0.2.0 APK build PASSED; sample venues removed (migration 006, live); real venues imported as status='draft' via scripts/venues_csv_to_sql.py: batch 1 (10, migration 007), batch 2 (10 incl. Fisherman's Camp, migrations 008-009), batch 3 (9, migration 010), batch 4 coast (10, migration 011, live and green). 39 draft venues total. db-push-live.yml applies migrations from non-main branches to the live project.
->    Left: audio packs, FCM topic subscribe (needs Firebase project + google-services.json from owner) and Drift cache. Release signing is wired (owner adds keystore secrets).
+>    Left: audio packs and FCM topic subscribe (needs Firebase project + google-services.json from owner). Drift offline cache done (v0.3.0). Release signing is wired (owner adds keystore secrets).
 > 4. Next.js web: NOT STARTED (no branch yet; create step-4-web + draft PR). Pages: /split/[code], /merchant, /scan (PWA, offline Ed25519 verify), /corporate (KRA PIN invoices), /admin.
 > 5. Test and launch: NOT STARTED. Daraja sandbox end-to-end tests, production keys, Play Store listing, ODPC and privacy policy.
 >
 > DO NEXT, IN ORDER
-> - Confirm the Android APK run for the signing change still passes (debug-signed until the owner adds keystore secrets).
-> - Finish stage 3 (Drift cache, FCM topic once Firebase config exists, audio packs), then stage 4, then stage 5.
+> - Confirm the Android APK run for v0.3.0 (Drift cache) passed; fix if not.
+> - Finish stage 3 (audio packs, FCM topic once Firebase config exists), then stage 4, then stage 5.
 > - Recheck before any venue goes live: KWS fees (LN 160/2025) are under a High Court conservatory order but still charged on KWSPay.
 >
 > OWNER TASKS (outside the code)

@@ -1,7 +1,7 @@
 name: mizani
 description: Mizani — verified Kenyan getaways, M-Pesa split-pay, offline passes.
 publish_to: none
-version: 0.2.0+2
+version: 0.3.0+3
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
@@ -22,6 +22,8 @@ dependencies:
   latlong2: ^0.9.1
   http: ^1.2.2
   path_provider: ^2.1.5
+  drift: ^2.22.0
+  drift_flutter: ^0.2.4
 
 dev_dependencies:
   flutter_test:
