@@ -1,13 +1,14 @@
 -- End-to-end DB test: hold → pay → confirm → redeem, oversell guard, split-pay.
 \set ON_ERROR_STOP 1
 begin;
+\ir fixtures.sql
 
 insert into auth.users (id, email, raw_user_meta_data, aud, role)
 values ('00000000-0000-0000-0000-000000000001','t@mizani.test','{"full_name":"Test Traveler"}','authenticated','authenticated');
 
 create temp table ctx as
 select p.id as pass_id, p.venue_id, (current_date + 3) as d
-from passes p where p.title = 'Beach Club Day Pass';
+from passes p where p.title = 'TEST Day Pass';
 grant select on ctx to authenticated;
 
 -- 1) solo booking as the traveler
@@ -46,7 +47,7 @@ do $$ begin
 end $$;
 
 -- 4) oversell guard: capacity 1 night stay
-create temp table ctx2 as select p.id as pass_id, (current_date + 4) as d from passes p where p.kind = 'night_stay' limit 1;
+create temp table ctx2 as select p.id as pass_id, (current_date + 4) as d from passes p where p.title = 'TEST Night Stay';
 grant select on ctx2 to authenticated;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
