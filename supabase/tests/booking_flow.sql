@@ -122,5 +122,83 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 do $$ begin assert (select count(*) from my_audio_packs() where title like 'TEST%') = 0, 'stranger has no packs'; end $$;
 reset role;
 
+-- 9) merchant guards: staff need aal2; can't publish their venue; inventory capacity only
+insert into auth.users (id, email, aud, role)
+values ('00000000-0000-0000-0000-0000000000a1','m@mizani.test','authenticated','authenticated');
+insert into venue_staff (venue_id, user_id, role) values ((select venue_id from ctx), '00000000-0000-0000-0000-0000000000a1', 'venue_manager');
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated","aal":"aal1"}', true);
+do $$ begin
+  assert (select count(*) from my_staff_venues()) = 1, 'staff venue listed before MFA';
+  assert not is_venue_staff((select venue_id from ctx)), 'aal1 is not staff';
+end $$;
+update passes set price_resident_kes = 1 where venue_id = (select venue_id from ctx);
+reset role;
+do $$ begin assert (select price_resident_kes from passes where title='TEST Day Pass') = 350000, 'aal1 cannot edit passes'; end $$;
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
+update passes set price_resident_kes = 360000 where title = 'TEST Day Pass';
+update pass_inventory set capacity = 25 where pass_id = (select pass_id from ctx) and visit_date = (select d from ctx) + 1;
+do $$ begin
+  begin
+    update venues set status = 'draft' where id = (select venue_id from ctx);
+    assert false, 'staff must not change status';
+  exception when raise_exception then null; end;
+  begin
+    update pass_inventory set sold = 0 where pass_id = (select pass_id from ctx);
+    assert false, 'staff must not touch sold';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  assert (select price_resident_kes from passes where title='TEST Day Pass') = 360000, 'aal2 edits passes';
+  assert (select capacity from pass_inventory where pass_id=(select pass_id from ctx) and visit_date=(select d from ctx)+1) = 25, 'aal2 sets capacity';
+end $$;
+
+-- 10) corporate: creator becomes owner, KRA PIN format, add member by email, invoice for admins only
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+do $$ begin
+  begin
+    insert into groups (type, name, kra_pin, created_by) values ('company','TEST Co','BAD','00000000-0000-0000-0000-000000000001');
+    assert false, 'bad KRA PIN must fail';
+  exception when check_violation then null; end;
+end $$;
+insert into groups (type, name, kra_pin, created_by) values ('company','TEST Co','P051234567X','00000000-0000-0000-0000-000000000001');
+create temp table g1 as select id from groups where name = 'TEST Co';
+select add_group_member_by_email((select id from g1), 'X@mizani.test');
+create temp table cb as select * from create_booking((select pass_id from ctx),(select d from ctx)+2,1,1,'resident','corporate',null,'{}',(select id from g1));
+do $$ begin
+  assert (select count(*) from group_roster((select id from g1))) = 2, 'owner + member';
+  assert (select role from group_members where group_id=(select id from g1) and user_id='00000000-0000-0000-0000-000000000001') = 'owner', 'creator is owner';
+  assert group_invoice((select id from cb))->'group'->>'kra_pin' = 'P051234567X', 'owner gets invoice';
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000009","role":"authenticated"}', true);
+do $$ begin assert group_invoice((select id from cb)) is null, 'plain member gets no invoice'; end $$;
+reset role;
+
+-- 11) admin needs aal2; reviews a resident verification
+insert into auth.users (id, email, aud, role)
+values ('00000000-0000-0000-0000-0000000000ad','admin@mizani.test','authenticated','authenticated');
+select set_config('request.jwt.claims', '', true); -- act as the server (no auth.uid) to grant admin
+update profiles set role = 'admin' where id = '00000000-0000-0000-0000-0000000000ad';
+insert into resident_verifications (user_id, doc_type, storage_path, status)
+values ('00000000-0000-0000-0000-000000000009','national_id','00000000-0000-0000-0000-000000000009/id.jpg','pending');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000ad","role":"authenticated","aal":"aal1"}', true);
+do $$ begin
+  assert am_i_admin_account(), 'admin account recognised';
+  assert not is_admin(), 'aal1 admin is not admin';
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000ad","role":"authenticated","aal":"aal2"}', true);
+select admin_review_resident((select id from resident_verifications where user_id='00000000-0000-0000-0000-000000000009'), true);
+reset role;
+do $$ begin
+  assert (select resident_status from profiles where id='00000000-0000-0000-0000-000000000009') = 'verified', 'resident verified';
+  assert (select storage_path from resident_verifications where user_id='00000000-0000-0000-0000-000000000009') is null, 'doc path cleared';
+end $$;
+
 select 'ALL BOOKING TESTS PASSED' as result;
 rollback;
