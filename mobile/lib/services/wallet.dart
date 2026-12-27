@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'api.dart';
+import 'audio_packs.dart';
 import 'offline_map.dart';
 
 /// Offline Trip Wallet. Vouchers are stored encrypted on-device (Android Keystore)
@@ -123,6 +124,8 @@ class Wallet {
       final pt = p.point;
       if (pt != null) OfflineMap.downloadPack(bookingId: p.bookingId, venue: pt).catchError((_) {});
     }
+    // Audio packs (bought at web checkout or bundled) for the passes we keep.
+    await AudioPacks.sync(kept.map((p) => p.bookingId).toSet()).catchError((_) {});
   }
 
   /// Verifies a voucher offline. Returns false if tampered or the key isn't cached yet.

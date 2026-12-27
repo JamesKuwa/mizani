@@ -130,6 +130,19 @@ class Api {
     return (res.data as Map)['public_key'] as String;
   }
 
+  /// Audio packs the traveller may download (bought at web checkout or bundled).
+  static Future<List<AudioPackRow>> myAudioPacks() async {
+    if (sb.auth.currentUser == null) return [];
+    final r = await sb.rpc('my_audio_packs');
+    return (r as List).map((e) => AudioPackRow.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+  }
+
+  /// Short-lived signed URL for one pack's zip.
+  static Future<String> audioPackUrl({required String addonId, required String bookingId}) async {
+    final res = await sb.functions.invoke('audio-pack', body: {'addon_id': addonId, 'booking_id': bookingId});
+    return (res.data as Map)['url'] as String;
+  }
+
   static Future<List<DropItem>> liveDrops() async {
     final now = DateTime.now().toUtc().toIso8601String();
     final r = await sb

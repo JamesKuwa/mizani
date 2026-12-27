@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/offline_map.dart';
 import '../services/wallet.dart';
 import '../theme.dart';
+import '../widgets/audio_pack_player.dart';
 import '../widgets/venue_map.dart';
 
 /// Trip Wallet: everything here opens with zero signal.
@@ -124,6 +125,7 @@ class PassScreen extends StatelessWidget {
             ]),
           ),
         ],
+        AudioPackList(bookingId: pass.bookingId),
         if (pass.roadNotes != null) ...[const SizedBox(height: 16), const Text('Last mile', style: TextStyle(fontWeight: FontWeight.w600)), Text(pass.roadNotes!)],
         const SizedBox(height: 16),
         if (pass.gatePhone != null)

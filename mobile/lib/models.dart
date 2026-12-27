@@ -121,3 +121,13 @@ class DropItem {
   int get left => quantity - claimed;
   int get dropPriceKes => basePriceKes - basePriceKes * discountBps ~/ 10000;
 }
+
+class AudioPackRow {
+  final String addonId, bookingId, title;
+  final bool bundled;
+  AudioPackRow.fromJson(Map<String, dynamic> j)
+      : addonId = j['addon_id'],
+        bookingId = j['booking_id'],
+        title = j['title'] ?? 'Audio guide',
+        bundled = j['bundled'] == true;
+}
