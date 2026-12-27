@@ -179,5 +179,25 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 do $$ begin assert group_invoice((select id from cb)) is null, 'plain member gets no invoice'; end $$;
 reset role;
 
+-- 11) admin needs aal2; reviews a resident verification
+insert into auth.users (id, email, aud, role)
+values ('00000000-0000-0000-0000-0000000000ad','admin@mizani.test','authenticated','authenticated');
+update profiles set role = 'admin' where id = '00000000-0000-0000-0000-0000000000ad';
+insert into resident_verifications (user_id, doc_type, storage_path, status)
+values ('00000000-0000-0000-0000-000000000009','national_id','00000000-0000-0000-0000-000000000009/id.jpg','pending');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000ad","role":"authenticated","aal":"aal1"}', true);
+do $$ begin
+  assert am_i_admin_account(), 'admin account recognised';
+  assert not is_admin(), 'aal1 admin is not admin';
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000ad","role":"authenticated","aal":"aal2"}', true);
+select admin_review_resident((select id from resident_verifications where user_id='00000000-0000-0000-0000-000000000009'), true);
+reset role;
+do $$ begin
+  assert (select resident_status from profiles where id='00000000-0000-0000-0000-000000000009') = 'verified', 'resident verified';
+  assert (select storage_path from resident_verifications where user_id='00000000-0000-0000-0000-000000000009') is null, 'doc path cleared';
+end $$;
+
 select 'ALL BOOKING TESTS PASSED' as result;
 rollback;
