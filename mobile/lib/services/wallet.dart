@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'package:latlong2/latlong.dart';
+
 import 'api.dart';
+import 'offline_map.dart';
 
 /// Offline Trip Wallet. Vouchers are stored encrypted on-device (Android Keystore)
 /// and verified locally with the server's Ed25519 public key, so they open with zero signal.
@@ -11,6 +14,7 @@ class WalletPass {
   final String bookingId, token, shortCode, venueName, passTitle, visitDate, holder;
   final int guests;
   final String? gatePhone, emergencyPhone, roadNotes;
+  final double? lat, lng;
 
   WalletPass({
     required this.bookingId,
@@ -24,7 +28,11 @@ class WalletPass {
     this.gatePhone,
     this.emergencyPhone,
     this.roadNotes,
+    this.lat,
+    this.lng,
   });
+
+  LatLng? get point => lat == null || lng == null ? null : LatLng(lat!, lng!);
 
   Map<String, dynamic> toJson() => {
         'bookingId': bookingId,
@@ -38,6 +46,8 @@ class WalletPass {
         'gatePhone': gatePhone,
         'emergencyPhone': emergencyPhone,
         'roadNotes': roadNotes,
+        'lat': lat,
+        'lng': lng,
       };
 
   factory WalletPass.fromJson(Map<String, dynamic> j) => WalletPass(
@@ -52,6 +62,8 @@ class WalletPass {
         gatePhone: j['gatePhone'],
         emergencyPhone: j['emergencyPhone'],
         roadNotes: j['roadNotes'],
+        lat: (j['lat'] as num?)?.toDouble(),
+        lng: (j['lng'] as num?)?.toDouble(),
       );
 }
 
@@ -78,8 +90,14 @@ class Wallet {
     final bookings = await Api.myBookings();
     final existing = {for (final p in await all()) p.bookingId: p};
     for (final b in bookings.where((b) => b.status == 'confirmed')) {
-      if (existing.containsKey(b.id)) continue;
-      final v = await Api.voucher(b.id);
+      if (existing.containsKey(b.id) && existing[b.id]!.point != null) continue;
+      final Map<String, dynamic> v = existing.containsKey(b.id)
+          ? <String, dynamic>{'token': existing[b.id]!.token, 'short_code': existing[b.id]!.shortCode, 'payload': {'n': existing[b.id]!.holder}}
+          : await Api.voucher(b.id);
+      LatLng? pt;
+      try {
+        pt = await Api.venueLatLng(b.venueId);
+      } catch (_) {}
       existing[b.id] = WalletPass(
         bookingId: b.id,
         token: v['token'],
@@ -92,11 +110,19 @@ class Wallet {
         gatePhone: b.gatePhone,
         emergencyPhone: b.emergencyPhone,
         roadNotes: b.roadNotes,
+        lat: pt?.latitude,
+        lng: pt?.longitude,
       );
     }
     // drop redeemed/cancelled ones
     final keep = bookings.where((b) => b.status == 'confirmed').map((b) => b.id).toSet();
-    await _save(existing.values.where((p) => keep.contains(p.bookingId)).toList());
+    final kept = existing.values.where((p) => keep.contains(p.bookingId)).toList();
+    await _save(kept);
+    // Offline map packs (route + tiles) for each pass, in the background.
+    for (final p in kept) {
+      final pt = p.point;
+      if (pt != null) OfflineMap.downloadPack(bookingId: p.bookingId, venue: pt).catchError((_) {});
+    }
   }
 
   /// Verifies a voucher offline. Returns false if tampered or the key isn't cached yet.

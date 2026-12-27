@@ -1,0 +1,21 @@
+name: Seed sample venues (live DB)
+# Loads supabase/seed.sql (3 fictional sample venues for testing) into the live project.
+# The CLI records seeds it has applied, so re-runs do not duplicate rows.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/seed-samples.yml']
+env:
+  SUPABASE_PROJECT_REF: kbtrfoztvcaaaknpniyt
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - run: supabase link --project-ref $SUPABASE_PROJECT_REF -p "$SUPABASE_DB_PASSWORD"
+      - run: supabase db push --remote -p "$SUPABASE_DB_PASSWORD" --include-seed --yes

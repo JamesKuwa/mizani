@@ -12,6 +12,10 @@ class Config {
   /// Web Page that hosts /split/<code> (step 4).
   static const webBaseUrl = String.fromEnvironment('WEB_BASE_URL', defaultValue: 'https://mizani.pages.dev');
 
+  /// Public Mapbox token (pk.*), from the MAPBOX_TOKEN repo secret.
+  static const mapboxToken = String.fromEnvironment('MAPBOX_TOKEN');
+  static const mapStyle = 'mapbox/outdoors-v12';
+
   /// Deep link the OAuth / magic-link flow returns to.
   static const authRedirect = 'ke.mizani.app://login-callback';
 

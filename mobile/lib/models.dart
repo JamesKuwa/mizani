@@ -75,7 +75,7 @@ class Venue {
 }
 
 class Booking {
-  final String id, shortCode, status, mode, tier, visitDate;
+  final String id, shortCode, status, mode, tier, visitDate, venueId;
   final int guests, totalKes, feesKes, paidKes;
   final String? passTitle, venueName, gatePhone, emergencyPhone, roadNotes;
 
@@ -86,6 +86,7 @@ class Booking {
         mode = j['mode'],
         tier = j['tier'],
         visitDate = j['visit_date'],
+        venueId = j['venue_id'] ?? '',
         guests = _i(j['guests']),
         totalKes = _i(j['total_kes']),
         feesKes = _i(j['fees_kes']),

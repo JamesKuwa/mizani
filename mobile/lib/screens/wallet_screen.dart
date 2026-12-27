@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/offline_map.dart';
 import '../services/wallet.dart';
 import '../theme.dart';
+import '../widgets/venue_map.dart';
 
 /// Trip Wallet: everything here opens with zero signal.
 class WalletScreen extends StatefulWidget {
@@ -105,6 +107,23 @@ class PassScreen extends StatelessWidget {
         const SizedBox(height: 24),
         Text(pass.passTitle, style: Theme.of(context).textTheme.titleMedium),
         Text('${pass.visitDate} · ${pass.guests} guests · ${pass.holder}'),
+        if (pass.point != null) ...[
+          const SizedBox(height: 16),
+          FutureBuilder<RouteInfo?>(
+            future: OfflineMap.cachedRoute(pass.bookingId),
+            builder: (_, s) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                s.data == null
+                    ? 'Map (saves for offline after sync)'
+                    : 'From ${Origin.forVenue(pass.point!).name}: ${s.data!.km.toStringAsFixed(0)} km, about ${s.data!.minutes ~/ 60}h ${s.data!.minutes % 60}m',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 8),
+              VenueMap(venue: pass.point!, route: s.data, height: 240),
+              TextButton.icon(onPressed: () => openDirections(pass.point!), icon: const Icon(Icons.directions), label: const Text('Turn-by-turn in Google Maps')),
+            ]),
+          ),
+        ],
         if (pass.roadNotes != null) ...[const SizedBox(height: 16), const Text('Last mile', style: TextStyle(fontWeight: FontWeight.w600)), Text(pass.roadNotes!)],
         const SizedBox(height: 16),
         if (pass.gatePhone != null)

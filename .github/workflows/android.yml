@@ -38,6 +38,7 @@ jobs:
         run: |
           flutter build apk --release --split-per-abi \
             --dart-define=SUPABASE_ANON_KEY=$ANON_KEY \
+            --dart-define=MAPBOX_TOKEN=${{ secrets.MAPBOX_TOKEN || vars.MAPBOX_TOKEN }} \
             --dart-define=MEDIA_BASE_URL=${{ vars.MEDIA_BASE_URL }} \
             --dart-define=WEB_BASE_URL=${{ vars.WEB_BASE_URL || 'https://mizani.pages.dev' }}
           ls -la build/app/outputs/flutter-apk/

@@ -1,3 +1,4 @@
+import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
@@ -36,6 +37,13 @@ class Api {
   static Future<Venue> venue(String id) async {
     final r = await sb.from('venues').select('*, passes(*)').eq('id', id).single();
     return Venue.fromJson(r);
+  }
+
+  /// Venue coordinates come from the feed_venues view (PostGIS → lat/lng).
+  static Future<LatLng?> venueLatLng(String venueId) async {
+    final r = await sb.from('feed_venues').select('lat,lng').eq('id', venueId).limit(1).maybeSingle();
+    if (r == null || r['lat'] == null) return null;
+    return LatLng((r['lat'] as num).toDouble(), (r['lng'] as num).toDouble());
   }
 
   static Future<double?> usdKes() async {
@@ -86,7 +94,7 @@ class Api {
   }
 
   static Future<Booking> booking(String id) async {
-    final r = await sb.from('bookings').select('*, passes(title), venues(name, gate_phone, emergency_phone, road_notes, geo)').eq('id', id).single();
+    final r = await sb.from('bookings').select('*, passes(title), venues(name, gate_phone, emergency_phone, road_notes)').eq('id', id).single();
     return Booking.fromJson(r);
   }
 

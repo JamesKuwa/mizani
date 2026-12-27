@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../models.dart';
 import '../services/api.dart';
 import '../theme.dart';
+import '../widgets/venue_map.dart';
 import 'checkout_screen.dart';
 
 class VenueScreen extends StatefulWidget {
@@ -15,6 +17,7 @@ class VenueScreen extends StatefulWidget {
 class _VenueScreenState extends State<VenueScreen> {
   Venue? venue;
   double? fx;
+  LatLng? point;
   bool resident = true;
   String? error;
 
@@ -27,6 +30,9 @@ class _VenueScreenState extends State<VenueScreen> {
         fx = r[1] as double?;
       });
     }).catchError((_) => setState(() => error = 'Couldn\'t load this getaway.'));
+    Api.venueLatLng(widget.venueId).then((p) {
+      if (mounted) setState(() => point = p);
+    }).catchError((_) {});
   }
 
   @override
@@ -39,6 +45,13 @@ class _VenueScreenState extends State<VenueScreen> {
           : v == null
               ? const Center(child: CircularProgressIndicator())
               : ListView(padding: const EdgeInsets.all(16), children: [
+                  if (point != null) ...[
+                    VenueMap(venue: point!),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(onPressed: () => openDirections(point!), icon: const Icon(Icons.directions), label: const Text('Directions')),
+                    ),
+                  ],
                   if (v.description != null) Text(v.description!, style: Theme.of(context).textTheme.bodyLarge),
                   const SizedBox(height: 16),
                   SegmentedButton<bool>(
