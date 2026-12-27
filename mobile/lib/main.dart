@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
 import 'screens/home_shell.dart';
+import 'services/push.dart';
 import 'theme.dart';
 
 Future<void> main() async {
@@ -13,6 +14,10 @@ Future<void> main() async {
     authOptions: const FlutterAuthClientOptions(authFlowType: AuthFlowType.pkce),
   );
   runApp(const MizaniApp());
+  Push.init(); // Weekend Drop notifications (skipped when the build has no Firebase config)
+  Supabase.instance.client.auth.onAuthStateChange.listen((e) {
+    if (e.event == AuthChangeEvent.signedIn) Push.saveToken();
+  });
 }
 
 class MizaniApp extends StatelessWidget {
