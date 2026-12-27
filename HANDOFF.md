@@ -46,4 +46,27 @@ Also: app polish (Mapbox offline region, audio packs, FCM topic subscribe, Drift
 - Step 5: seed real venues, end-to-end test, launch checklist (see SPEC §14).
 
 ## Prompt to continue in another tool
-> You are continuing the Mizani repo. Read `docs/SPEC.md` and `HANDOFF.md` first. Implement the next unchecked step exactly as listed under "Next", following the spec (Supabase, Ed25519 vouchers, money in integer KES cents, Africa/Nairobi time). Work on a new branch `step-N-<name>`, open a draft PR, and update HANDOFF.md (Done / Next / this prompt) before pushing.
+> You are continuing Mizani, a Kenyan travel and experience marketplace: a 15-second verified video feed, resident and non-resident pricing, M-Pesa STK and group split-pay (chama and corporate), an offline Trip Wallet (signed QR, cached route), Thursday Weekend Drops, a merchant portal and an offline gate scanner. Origins are Nairobi and Mombasa from day 1.
+>
+> Repo: github.com/JamesKuwa/mizani (private). Read docs/SPEC.md and HANDOFF.md first.
+> Stack: Flutter (Android first, APK under 30 MB), Supabase free tier (Postgres, PostGIS, RLS, Edge Functions; project ref kbtrfoztvcaaaknpniyt), Next.js on Cloudflare Pages, Mapbox, Cloudflare R2, Daraja M-Pesa, Africa's Talking SMS later.
+> Rules: money in integer KES cents, Africa/Nairobi time, Ed25519 signed vouchers (scanners hold only the public key), atomic Postgres row locks (no Redis). Google and email magic-link auth; phone captured at checkout. No fictional data.
+>
+> THE FIVE STAGES
+> 1. Spec + schema: DONE (PR #1).
+> 2. Edge functions: DONE (PRs #2 to #6, deployed).
+> 3. Flutter app: IN PROGRESS (branch step-3-flutter-app, draft PR #7). Done: feed, venue, checkout, split-pay, offline wallet, Weekend Drop, sign-in, Mapbox offline maps; v0.2.0 APK build PASSED; sample venues removed (migration 006, live); real venues imported as status='draft' via scripts/venues_csv_to_sql.py: batch 1 (10, migration 007), batch 2 (10 incl. Fisherman's Camp, migrations 008-009), batch 3 (9, migration 010). db-push-live.yml applies migrations from non-main branches to the live project.
+>    Left: venue batch 4 (coast, from Mombasa); audio packs, FCM topic subscribe and Drift cache; release signing keystore.
+> 4. Next.js web: NOT STARTED (no branch yet; create step-4-web + draft PR). Pages: /split/[code], /merchant, /scan (PWA, offline Ed25519 verify), /corporate (KRA PIN invoices), /admin.
+> 5. Test and launch: NOT STARTED. Daraja sandbox end-to-end tests, production keys, Play Store listing, ODPC and privacy policy.
+>
+> DO NEXT, IN ORDER
+> - Venue batch 4: the coast from Mombasa (region coast, origin mombasa), 10 real venues. Official site first, then official social media, then dated rate cards from booking agents if the official source is down; cite every URL, leave unknowns blank, every row needs lat/lng (OSM Nominatim if needed) and a published KES price. Save venues/batch4.csv, show the owner, then import as drafts with the script.
+> - Finish stage 3 (FCM topic, Drift cache, audio packs, keystore), then stage 4, then stage 5.
+> - Recheck before any venue goes live: KWS fees (LN 160/2025) are under a High Court conservatory order but still charged on KWSPay.
+>
+> OWNER TASKS (outside the code)
+> Register the business, Paybill or Till, Daraja production access, ODPC registration, tourism licence, sign and film the first venues, R2 bucket + MEDIA_BASE_URL repo variable. Run split-pay funds through a licensed provider.
+>
+> WORKFLOW
+> Each stage gets a new branch and a draft PR; commit and push after every step. Keep HANDOFF.md current on every push (done, next, this prompt). Mark PRs ready and merge only when the owner agrees. When you near 90% of your usage limit, commit, push, update HANDOFF.md, stop, and hand over a prompt in this format.
