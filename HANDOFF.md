@@ -32,7 +32,7 @@ _Last updated: 2026-12-27 (Step 3: samples removed, venue batch 1 in research)_
 - Replace the samples: delete the 3 `sample-*` venues (and their passes, inventory, addons, drive times) from the live DB via a migration, and strip them from `supabase/seed.sql` (keep origin cities, regions, fx).
 - Write CSVs to `venues/batchN.csv`; columns: name,slug,region_slug,origin_slug,drive_minutes_estimate,lat,lng,address,description,vibes,budget,road,road_notes,best_season,pass_title,pass_kind,published_price_kes,price_basis,phone,website,source_urls,confidence.
 - Never invent facts; prices only as the venue publishes them, with source URL. User reviews each batch, then an importer loads them with `status='draft'` (hidden until the venue signs).
-- Batches: 1 Tigoni/Limuru/Kiambu/Karen/Ngong · 2 Naivasha/Rift · 3 Nanyuki/Machakos/Magadi/Thika · 4 Coast (from Mombasa). Batch 1: `venues/batch1.csv` (10 venues) written 2026-12-27, AWAITING James's review. Note `venues.geo` is NOT NULL: Brackenhurst, Teagoni, Gathoni and Oloolua need published coordinates before import. Importer (status='draft') not written yet.
+- Batches: 1 Tigoni/Limuru/Kiambu/Karen/Ngong · 2 Naivasha/Rift · 3 Nanyuki/Machakos/Magadi/Thika · 4 Coast (from Mombasa). Batch 1: `venues/batch1.csv` (10 venues) written 2026-12-27, AWAITING James's review. All 10 have coordinates (OSM nodes or the venue's plus code). Importer (status='draft') not written yet.
 
 ## Next — Step 4: Next.js web (`web/`, Cloudflare Pages)
 1. `/split/[code]`: reads `get_split_public`, lists shares, phone field → `mpesa-stk` with `{share_code, contributor_id, phone}`; live progress.
