@@ -1,0 +1,21 @@
+name: Push migrations (live DB)
+# Applies pending migrations to the live project from this branch (no seed).
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/db-push-live.yml', 'supabase/migrations/**']
+    branches-ignore: [main]   # main is handled by deploy.yml
+env:
+  SUPABASE_PROJECT_REF: kbtrfoztvcaaaknpniyt
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with: { version: 3.8.0 }
+      - run: supabase link --project-ref $SUPABASE_PROJECT_REF -p "$SUPABASE_DB_PASSWORD"
+      - run: supabase db push --remote -p "$SUPABASE_DB_PASSWORD" --yes

@@ -20,3 +20,6 @@ verify_jwt = false      # gate devices authenticate with device id + PIN
 
 [functions.drop-release]
 verify_jwt = false      # pg_cron calls with CRON_SECRET bearer
+
+[functions.audio-pack]
+verify_jwt = true       # signed-in travellers only; entitlement checked via my_audio_packs()
