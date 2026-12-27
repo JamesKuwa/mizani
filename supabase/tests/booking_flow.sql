@@ -122,5 +122,40 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 do $$ begin assert (select count(*) from my_audio_packs() where title like 'TEST%') = 0, 'stranger has no packs'; end $$;
 reset role;
 
+-- 9) merchant guards: staff need aal2; can't publish their venue; inventory capacity only
+insert into auth.users (id, email, aud, role)
+values ('00000000-0000-0000-0000-0000000000a1','m@mizani.test','authenticated','authenticated');
+insert into venue_staff (venue_id, user_id, role) values ((select venue_id from ctx), '00000000-0000-0000-0000-0000000000a1', 'venue_manager');
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated","aal":"aal1"}', true);
+do $$ begin
+  assert (select count(*) from my_staff_venues()) = 1, 'staff venue listed before MFA';
+  assert not is_venue_staff((select venue_id from ctx)), 'aal1 is not staff';
+end $$;
+update passes set price_resident_kes = 1 where venue_id = (select venue_id from ctx);
+reset role;
+do $$ begin assert (select price_resident_kes from passes where title='TEST Day Pass') = 350000, 'aal1 cannot edit passes'; end $$;
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
+update passes set price_resident_kes = 360000 where title = 'TEST Day Pass';
+update pass_inventory set capacity = 25 where pass_id = (select pass_id from ctx) and visit_date = (select d from ctx) + 1;
+do $$ begin
+  begin
+    update venues set status = 'draft' where id = (select venue_id from ctx);
+    assert false, 'staff must not change status';
+  exception when raise_exception then null; end;
+  begin
+    update pass_inventory set sold = 0 where pass_id = (select pass_id from ctx);
+    assert false, 'staff must not touch sold';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  assert (select price_resident_kes from passes where title='TEST Day Pass') = 360000, 'aal2 edits passes';
+  assert (select capacity from pass_inventory where pass_id=(select pass_id from ctx) and visit_date=(select d from ctx)+1) = 25, 'aal2 sets capacity';
+end $$;
+
 select 'ALL BOOKING TESTS PASSED' as result;
 rollback;
