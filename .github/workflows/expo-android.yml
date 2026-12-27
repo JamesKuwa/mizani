@@ -56,7 +56,10 @@ jobs:
             exit 0
           fi
           echo "$KEYSTORE_B64" | base64 -d > android/app/upload-keystore.jks
+          # gradle.properties ends without a newline (expo.inlineModules.watchedDirectories=[]),
+          # so start on a fresh line or the JSON value gets glued to our first key.
           {
+            echo ""
             echo "MIZANI_UPLOAD_STORE_FILE=upload-keystore.jks"
             echo "MIZANI_UPLOAD_STORE_PASSWORD=$KEYSTORE_PASSWORD"
             echo "MIZANI_UPLOAD_KEY_ALIAS=${KEY_ALIAS:-upload}"
