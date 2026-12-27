@@ -26,6 +26,7 @@ _Last updated: 2026-12-27 (Step 3: samples removed, venue batch 1 in research)_
   - 2026-12-27: Mapbox wired in (flutter_map + Mapbox raster tiles, `MAPBOX_TOKEN` secret passed via --dart-define). Venue page map + Directions; Trip Wallet saves an offline pack per pass (Directions API route from Nairobi/Mombasa + ~450 tiles) — `lib/services/offline_map.dart`, `lib/widgets/venue_map.dart`. Caveat: before launch, check Mapbox ToS on caching raster tiles; switch to mapbox_maps_flutter offline regions if needed.
   - v0.2.0+2 APK build PASSED (run 52051761710, artifact `mizani-apk`, 19.3 MB zip).
   - 2026-12-27: sample venues removed. Migration `20261227000006_remove_sample_venues.sql` deletes the 3 `sample-*` venues + linked bookings/payments/passes/inventory/drive times and the 2 fictional add-ons. `seed.sql` now holds only origin cities, regions, fx. Booking tests use `supabase/tests/fixtures.sql` (TEST venues, loaded inside the test transaction and rolled back). `seed-samples.yml` replaced by `db-push-live.yml` (pushes pending migrations from non-main branches to the live project, no seed).
+  - 2026-12-27: release signing wired. `android.yml` writes `android/key.properties` + `upload-keystore.jks` from repo secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD (+ optional ANDROID_KEY_PASSWORD, ANDROID_KEY_ALIAS, default `upload`); `tool/patch_android.py` then switches the release build to that key. Without the secrets the APK stays debug-signed. OWNER: create the key once with `keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`, keep it backed up (Play needs the same key forever), then add `base64 -w0 upload-keystore.jks` and the password as repo secrets.
   - Done by user: Google provider in Supabase, MAPBOX_TOKEN. Still TODO: R2 bucket + repo variable MEDIA_BASE_URL.
 
 ## Real venues (user decision 2026-12-27: NO sample venues; research our own real venues, step by step, batches of 10)
@@ -56,17 +57,18 @@ Also: app polish (Mapbox offline region, audio packs, FCM topic subscribe, Drift
 > 1. Spec + schema: DONE (PR #1).
 > 2. Edge functions: DONE (PRs #2 to #6, deployed).
 > 3. Flutter app: IN PROGRESS (branch step-3-flutter-app, draft PR #7). Done: feed, venue, checkout, split-pay, offline wallet, Weekend Drop, sign-in, Mapbox offline maps; v0.2.0 APK build PASSED; sample venues removed (migration 006, live); real venues imported as status='draft' via scripts/venues_csv_to_sql.py: batch 1 (10, migration 007), batch 2 (10 incl. Fisherman's Camp, migrations 008-009), batch 3 (9, migration 010), batch 4 coast (10, migration 011). 39 draft venues total. db-push-live.yml applies migrations from non-main branches to the live project.
->    Left: confirm Push migrations (live DB) run for migration 011 passed; audio packs, FCM topic subscribe and Drift cache; release signing keystore.
+>    Left: confirm Push migrations (live DB) run for migration 011 passed; audio packs, FCM topic subscribe (needs Firebase project + google-services.json from owner) and Drift cache. Release signing is wired (owner adds keystore secrets).
 > 4. Next.js web: NOT STARTED (no branch yet; create step-4-web + draft PR). Pages: /split/[code], /merchant, /scan (PWA, offline Ed25519 verify), /corporate (KRA PIN invoices), /admin.
 > 5. Test and launch: NOT STARTED. Daraja sandbox end-to-end tests, production keys, Play Store listing, ODPC and privacy policy.
 >
 > DO NEXT, IN ORDER
 > - Confirm the latest Push migrations (live DB) and Database & functions runs are green; fix if not.
-> - Finish stage 3 (FCM topic, Drift cache, audio packs, keystore), then stage 4, then stage 5.
+> - Confirm the Android APK run for the signing change still passes (debug-signed until the owner adds keystore secrets).
+> - Finish stage 3 (Drift cache, FCM topic once Firebase config exists, audio packs), then stage 4, then stage 5.
 > - Recheck before any venue goes live: KWS fees (LN 160/2025) are under a High Court conservatory order but still charged on KWSPay.
 >
 > OWNER TASKS (outside the code)
-> Register the business, Paybill or Till, Daraja production access, ODPC registration, tourism licence, sign and film the first venues, R2 bucket + MEDIA_BASE_URL repo variable. Run split-pay funds through a licensed provider.
+> Create the upload keystore and add its repo secrets; create a Firebase project and share google-services.json. Register the business, Paybill or Till, Daraja production access, ODPC registration, tourism licence, sign and film the first venues, R2 bucket + MEDIA_BASE_URL repo variable. Run split-pay funds through a licensed provider.
 >
 > WORKFLOW
 > Each stage gets a new branch and a draft PR; commit and push after every step. Keep HANDOFF.md current on every push (done, next, this prompt). Mark PRs ready and merge only when the owner agrees. When you near 90% of your usage limit, commit, push, update HANDOFF.md, stop, and hand over a prompt in this format.

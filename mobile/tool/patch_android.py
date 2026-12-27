@@ -32,3 +32,34 @@ if "<queries>" in s and "android.intent.action.DIAL" not in s:
     s = s.replace("<queries>", '<queries>\n        <intent><action android:name="android.intent.action.DIAL"/></intent>', 1)
 m.write_text(s)
 print("patched", m)
+
+# Release signing: used only when android/key.properties exists (written in CI from
+# repo secrets). Without it the build stays debug-signed for sideloading.
+props = root.parent / "key.properties"
+kts = root / "build.gradle.kts"
+if props.exists() and kts.exists():
+    s = kts.read_text()
+    if "signingConfigs" not in s:
+        loader = '''import java.util.Properties
+import java.io.FileInputStream
+
+val keystoreProperties = Properties().apply {
+    val f = rootProject.file("key.properties")
+    if (f.exists()) load(FileInputStream(f))
+}
+'''
+        s = loader + s
+        block = '''    signingConfigs {
+        create("release") {
+            keyAlias = keystoreProperties["keyAlias"] as String
+            keyPassword = keystoreProperties["keyPassword"] as String
+            storeFile = file(keystoreProperties["storeFile"] as String)
+            storePassword = keystoreProperties["storePassword"] as String
+        }
+    }
+
+    buildTypes {'''
+        s = s.replace("    buildTypes {", block, 1)
+        s = s.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
+        kts.write_text(s)
+        print("release signing enabled")
