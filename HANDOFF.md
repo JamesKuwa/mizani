@@ -1,6 +1,6 @@
 # Mizani — Handoff
 
-_Last updated: 2026-12-26 (Step 3)_
+_Last updated: 2026-12-27 (Step 3 + maps)_
 
 ## Done
 - **Step 1 — Spec & database** (branch `step-1-spec-database`)
@@ -23,7 +23,14 @@ _Last updated: 2026-12-26 (Step 3)_
   - `mobile/lib`: Discover reels + filters, Venue (KES/USD toggle, ground truth), Checkout (STK + poll, split link), Trip Wallet (Ed25519 verify offline, QR + backup code), Weekend Drop countdown, Google/email sign-in.
   - Platform folders generated in CI (`flutter create` + `tool/patch_android.py`: applicationId `ke.mizani.app`, INTERNET, deep link `ke.mizani.app://login-callback`).
   - `android.yml` builds split-per-ABI release APKs (arm64 ≈ 19.8 MB), artifact `mizani-apk`. Debug-signed for sideloading.
-  - User TODO: Google provider in Supabase + redirect URL `ke.mizani.app://login-callback`; MAPBOX_TOKEN; R2 bucket + repo variable MEDIA_BASE_URL.
+  - 2026-12-27: Mapbox wired in (flutter_map + Mapbox raster tiles, `MAPBOX_TOKEN` secret passed via --dart-define). Venue page map + Directions; Trip Wallet saves an offline pack per pass (Directions API route from Nairobi/Mombasa + ~450 tiles) — `lib/services/offline_map.dart`, `lib/widgets/venue_map.dart`. Caveat: before launch, check Mapbox ToS on caching raster tiles; switch to mapbox_maps_flutter offline regions if needed.
+  - Seed: `.github/workflows/seed-samples.yml` loaded the 3 fictional sample venues into the live DB (run succeeded). Version 0.2.0+2; APK run 52051761710 was building at handoff — download artifact `mizani-apk` from Actions.
+  - Done by user: Google provider in Supabase, MAPBOX_TOKEN. Still TODO: R2 bucket + repo variable MEDIA_BASE_URL.
+
+## Real venues (user decision 2026-12-27: research our own, step by step, batches of 10)
+- Write CSVs to `venues/batchN.csv`; columns: name,slug,region_slug,origin_slug,drive_minutes_estimate,lat,lng,address,description,vibes,budget,road,road_notes,best_season,pass_title,pass_kind,published_price_kes,price_basis,phone,website,source_urls,confidence.
+- Never invent facts; prices only as the venue publishes them, with source URL. User reviews each batch, then an importer loads them with `status='draft'` (hidden until the venue signs).
+- Batches: 1 Tigoni/Limuru/Kiambu/Karen/Ngong · 2 Naivasha/Rift · 3 Nanyuki/Machakos/Magadi/Thika · 4 Coast (from Mombasa). Batch 1 not started yet.
 
 ## Next — Step 4: Next.js web (`web/`, Cloudflare Pages)
 1. `/split/[code]`: reads `get_split_public`, lists shares, phone field → `mpesa-stk` with `{share_code, contributor_id, phone}`; live progress.
