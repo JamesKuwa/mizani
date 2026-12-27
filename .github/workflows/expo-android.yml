@@ -38,7 +38,8 @@ jobs:
           if [ -z "$KEY" ]; then echo "::error::could not read anon key"; exit 1; fi
           echo "::add-mask::$KEY"
           echo "EXPO_PUBLIC_SUPABASE_ANON_KEY=$KEY" >> $GITHUB_ENV
-      - run: npm ci --no-audit --no-fund
+      - name: Install dependencies (dev deps too: NODE_ENV=production would skip TypeScript and @types)
+        run: npm ci --include=dev --no-audit --no-fund
       - name: Typecheck
         run: npx tsc --noEmit
       - name: Generate native Android project
