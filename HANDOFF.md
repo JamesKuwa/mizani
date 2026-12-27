@@ -1,6 +1,6 @@
 # Mizani — Handoff
 
-_Last updated: 2026-12-27 (Step 4: five pages + web checkout done)_
+_Last updated: 2026-12-27 (Step 4 complete, awaiting owner review)_
 
 ## Done
 - **Step 1 — Spec & database** (branch `step-1-spec-database`)
@@ -48,6 +48,8 @@ _Last updated: 2026-12-27 (Step 4: five pages + web checkout done)_
 - 2026-12-27: migration `20261227000015_admin.sql` (live): `is_admin()` now needs aal2 (TOTP); `am_i_admin_account()`; `admin_add_venue_staff` / `admin_venue_staff`; `admin_review_resident` (sets verification + profile resident_status, clears storage_path) with an admin delete policy on the resident-docs bucket; `admin_payout_preview` (redeemed bookings by visit date: gross subtotal, commission, net). Tests §11.
 - 2026-12-27: `/admin` (same email+password+TOTP gate). Venues: filter by status, publish (confirm prompt reminds: signed, filmed, verified prices, recheck KWS fees), suspend, back to draft, commission, staff by email. Resident checks: 2-minute signed link to the ID image, verify/reject, image deleted on decision. Weekend Drops: create (defaults next Thursday 12:00 Nairobi), add pass/date/discount 5 to 60%/qty items. Audio packs: add audio_guide addons (venue, price or 0 = bundled, R2 key), enable/disable. Payouts: preview, create, mark paid with reference. OWNER: make your own account admin once in SQL: `update profiles set role='admin' where id = (select id from auth.users where email = '<your email>');` then sign in at /admin and enrol TOTP.
 - 2026-12-27: `/book/<venue-slug>` web checkout (`_redirects` → `/book/`): Google/magic-link sign-in (same account as the app), pick pass, date (Nairobi), guests, resident/non-resident, paid add-ons for the venue or its region (audio packs), `create_booking` with `p_addons` (10-min hold), then `mpesa-stk` with the user's JWT and polling of the payment row. On success the pass, offline map and audio packs arrive in the app's Trip Wallet on next sync. Only live venues are bookable (RLS).
+- 2026-12-27: migration `20261227000016_staff_drop_proposals.sql` (live): aal2 staff read drops that haven't ended; admins can delete drop items. `/merchant` Weekend Drops tab offers passes (5 to 60% off, qty); `/admin` can remove unclaimed items. PWA icons `public/icon-192.png`, `icon-512.png` (simple placeholder "M" mark in brand colours; swap for the real logo when there is one).
+- Decision: the app does NOT link out to buy add-ons on the web (Google Play payments/anti-steering policy). Paid audio packs are bought on `/book/<slug>`; bundled packs arrive in the Trip Wallet automatically.
 
 ## Next — rest of Step 4
 1. `/split/[code]`: DONE (see above).
@@ -55,7 +57,7 @@ _Last updated: 2026-12-27 (Step 4: five pages + web checkout done)_
 3. `/scan`: DONE (see above). Add app icons to the manifest.
 4. `/corporate`: DONE (see above).
 5. `/admin`: DONE (see above).
-6. Web checkout: DONE (`/book/<slug>`). Remaining polish: staff drop proposals (needs read access to upcoming drops), PWA manifest icons, a "Get audio guide" link from the app's venue page to `/book/<slug>`.
+6. Web checkout: DONE (`/book/<slug>`). Staff drop proposals and PWA icons DONE. Step 4 is code-complete: owner reviews draft PR #8 (stacked on #7).
 Also: app polish (Mapbox offline region, audio packs, FCM topic subscribe, Drift), release signing keystore.
 
 ## Then
@@ -74,11 +76,11 @@ Also: app polish (Mapbox offline region, audio packs, FCM topic subscribe, Drift
 > 3. Flutter app: IN PROGRESS (branch step-3-flutter-app, draft PR #7). Done: feed, venue, checkout, split-pay, offline wallet, Weekend Drop, sign-in, Mapbox offline maps; v0.2.0 APK build PASSED; sample venues removed (migration 006, live); real venues imported as status='draft' via scripts/venues_csv_to_sql.py: batch 1 (10, migration 007), batch 2 (10 incl. Fisherman's Camp, migrations 008-009), batch 3 (9, migration 010), batch 4 coast (10, migration 011, live and green). 39 draft venues total. db-push-live.yml applies migrations from non-main branches to the live project.
 >    Audio packs done (v0.4.0+4: my_audio_packs() migration 012, audio-pack signed-URL function, offline just_audio player; no audio uploaded yet, real recordings only).
 >    Left: FCM topic subscribe (needs Firebase project, package ke.mizani.app, + google-services.json from owner). Drift offline cache done (v0.3.0 APK build passed, CI green, Supabase CLI pinned 3.8.0). Release signing is wired (owner adds keystore secrets).
-> 4. Next.js web: IN PROGRESS (branch step-4-web, draft PR stacked on step-3-flutter-app). Done: static-export scaffold for Cloudflare Pages, /split/[code] (live progress, M-Pesa STK per share), /scan (offline PWA, Ed25519 verify with cached public key, queued sync, backup codes), /merchant (email+password+TOTP; aal2 enforced in RLS by migration 013; passes, per-date capacity, bookings, gate devices, venue details), /corporate (company/chama groups, KRA PIN, members by email, group bookings, printable invoices), /admin (venues publish/suspend/commission/staff, resident checks, Weekend Drops, audio packs, payouts; admin needs aal2 via migration 015), web.yml (deploys when Cloudflare secrets exist). /book/<slug> web checkout (paid add-ons incl. audio packs). Left: staff drop proposals, PWA icons; then owner review of PRs #7 and #8.
+> 4. Next.js web: IN PROGRESS (branch step-4-web, draft PR stacked on step-3-flutter-app). Done: static-export scaffold for Cloudflare Pages, /split/[code] (live progress, M-Pesa STK per share), /scan (offline PWA, Ed25519 verify with cached public key, queued sync, backup codes), /merchant (email+password+TOTP; aal2 enforced in RLS by migration 013; passes, per-date capacity, bookings, gate devices, venue details), /corporate (company/chama groups, KRA PIN, members by email, group bookings, printable invoices), /admin (venues publish/suspend/commission/staff, resident checks, Weekend Drops, audio packs, payouts; admin needs aal2 via migration 015), web.yml (deploys when Cloudflare secrets exist). /book/<slug> web checkout (paid add-ons incl. audio packs). staff Weekend Drop offers, PWA icons. Code-complete; awaiting owner review of PRs #7 and #8.
 > 5. Test and launch: NOT STARTED. Daraja sandbox end-to-end tests, production keys, Play Store listing, ODPC and privacy policy.
 >
 > DO NEXT, IN ORDER
-> - Finish stage 4 polish: staff drop proposals, PWA icons, app link to web checkout for audio guides. Then ask the owner to review PRs #7 and #8.
+> - Owner reviews and merges draft PRs #7 (stage 3) and #8 (stage 4) when happy; merging to main deploys the audio-pack function. Do not link from the app to buy add-ons on the web (Play policy).
 > - Stage 5: Daraja sandbox end-to-end tests (app + /split + /book), production keys, Play Store listing, ODPC and privacy policy.
 > - FCM topic subscribe once the owner shares google-services.json (CI writes it from a repo secret), then wrap stage 3; then stage 5.
 > - Recheck before any venue goes live: KWS fees (LN 160/2025) are under a High Court conservatory order but still charged on KWSPay.
