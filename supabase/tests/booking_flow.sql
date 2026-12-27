@@ -94,5 +94,33 @@ update pass_inventory set held = held + 1, sold = sold - 1 where pass_id=(select
 do $$ begin assert expire_holds() >= 1; end $$;
 do $$ begin assert (select held from pass_inventory where pass_id=(select pass_id from ctx2) and visit_date=(select d from ctx2)) = 0, 'released'; end $$;
 
+-- 8) audio packs: bought add-on and bundled (free, same venue) are entitled; others are not
+insert into addons (kind, title, venue_id, price_kes, r2_key) values
+ ('audio_guide','TEST Bought Guide',(select venue_id from ctx),20000,'audio/test-bought.zip'),
+ ('audio_guide','TEST Bundled Guide',(select venue_id from ctx),0,'audio/test-bundled.zip'),
+ ('audio_guide','TEST Other Venue Guide',(select id from venues where slug='test-stay'),0,'audio/test-other.zip'),
+ ('audio_guide','TEST No File Guide',(select venue_id from ctx),0,null);
+insert into booking_addons (booking_id, addon_id, price_kes)
+select (select id from b1), id, 20000 from addons where title = 'TEST Bought Guide';
+update bookings set status = 'confirmed' where id = (select id from b1);
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+create temp table packs as select * from my_audio_packs() where title like 'TEST%';
+reset role;
+do $$ begin
+  assert (select count(*) from packs) = 2, 'two entitled packs';
+  assert exists (select 1 from packs where title='TEST Bought Guide' and not bundled), 'bought pack';
+  assert exists (select 1 from packs where title='TEST Bundled Guide' and bundled), 'bundled pack';
+end $$;
+
+-- a stranger sees none
+insert into auth.users (id, email, aud, role)
+values ('00000000-0000-0000-0000-000000000009','x@mizani.test','authenticated','authenticated');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000009","role":"authenticated"}', true);
+do $$ begin assert (select count(*) from my_audio_packs() where title like 'TEST%') = 0, 'stranger has no packs'; end $$;
+reset role;
+
 select 'ALL BOOKING TESTS PASSED' as result;
 rollback;

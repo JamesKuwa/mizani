@@ -30,6 +30,10 @@ jobs:
           DARAJA_PASSKEY: ${{ secrets.DARAJA_PASSKEY }}
           DARAJA_SHORTCODE: ${{ secrets.DARAJA_SHORTCODE }}
           DARAJA_ENV: ${{ vars.DARAJA_ENV }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
         run: |
           raw=$(supabase secrets list -o json) || { echo "::error::could not list secrets"; exit 1; }
           existing=$(echo "$raw" | jq -r '.. | objects | .name? // empty')
@@ -43,7 +47,7 @@ jobs:
             args+=("VOUCHER_ED25519_PUBLIC_KEY=$(openssl pkey -inform DER -in k.der -pubout -outform DER | tail -c 32 | base64 -w0)")
             rm -f k.der
           fi
-          for v in DARAJA_CONSUMER_KEY DARAJA_CONSUMER_SECRET DARAJA_PASSKEY; do
+          for v in DARAJA_CONSUMER_KEY DARAJA_CONSUMER_SECRET DARAJA_PASSKEY R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET; do
             [ -n "${!v}" ] && args+=("$v=${!v}"); done
           args+=("DARAJA_SHORTCODE=${DARAJA_SHORTCODE:-174379}" "DARAJA_ENV=${DARAJA_ENV:-sandbox}")
           supabase secrets set --yes "${args[@]}" > /dev/null
