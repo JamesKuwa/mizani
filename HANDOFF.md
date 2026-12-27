@@ -1,6 +1,6 @@
 # Mizani — Handoff
 
-_Last updated: 2026-12-27 (Steps 3 and 4 code-complete, awaiting owner review)_
+_Last updated: 2026-12-27 (PRs #7 and #8 merged; Step 5 started on step-5-launch)_
 
 ## Done
 - **Step 1 — Spec & database** (branch `step-1-spec-database`)
@@ -52,7 +52,14 @@ _Last updated: 2026-12-27 (Steps 3 and 4 code-complete, awaiting owner review)_
 - 2026-12-27: migration `20261227000016_staff_drop_proposals.sql` (live): aal2 staff read drops that haven't ended; admins can delete drop items. `/merchant` Weekend Drops tab offers passes (5 to 60% off, qty); `/admin` can remove unclaimed items. PWA icons `public/icon-192.png`, `icon-512.png` (simple placeholder "M" mark in brand colours; swap for the real logo when there is one).
 - Decision: the app does NOT link out to buy add-ons on the web (Google Play payments/anti-steering policy). Paid audio packs are bought on `/book/<slug>`; bundled packs arrive in the Trip Wallet automatically.
 
-## Next — rest of Step 4
+## Step 5 — Test and launch (branch `step-5-launch`)
+- 2026-12-27: PRs #7 and #8 merged to main with the owner's go-ahead.
+- 2026-12-27: android.yml builds a release AAB (artifact `mizani-aab`) on manual runs.
+- Decision: no automated Daraja end-to-end test against the live project yet: it would need a fake live venue in production, which breaks the no-fictional-data rule. Run the manual end-to-end section of docs/LAUNCH_CHECKLIST.md with the first signed venue (sandbox first).
+- 2026-12-27: `docs/PLAY_STORE.md` (listing text, Data safety table from the code: no location, no analytics or ads; payments policy; release steps incl. AAB and the 12-tester closed test) and `docs/LAUNCH_CHECKLIST.md` (business/legal, payments, per-venue, infrastructure, end-to-end, Play).
+- 2026-12-27: `delete-account` Edge Function (verify_jwt): refuses while an upcoming booking exists; erases name, phone, FCM token, holder names, split names, memberships, staff links, resident ID images; keeps booking/payment records unnamed (tax law); soft-deletes the auth user. App: Me → Delete my account + Privacy policy link. Web: `/account/delete` (Play needs a web deletion link), `/privacy`.
+
+## Earlier next-steps for Step 4 (all done)
 1. `/split/[code]`: DONE (see above).
 2. `/merchant`: DONE (see above) except proposing drop items (needs a way for staff to see upcoming drops; do with /admin).
 3. `/scan`: DONE (see above). Add app icons to the manifest.
@@ -74,15 +81,15 @@ Also: app polish (Mapbox offline region, audio packs, FCM topic subscribe, Drift
 > THE FIVE STAGES
 > 1. Spec + schema: DONE (PR #1).
 > 2. Edge functions: DONE (PRs #2 to #6, deployed).
-> 3. Flutter app: CODE-COMPLETE, awaiting owner review (branch step-3-flutter-app, draft PR #7). Done: feed, venue, checkout, split-pay, offline wallet, Weekend Drop, sign-in, Mapbox offline maps; v0.2.0 APK build PASSED; sample venues removed (migration 006, live); real venues imported as status='draft' via scripts/venues_csv_to_sql.py: batch 1 (10, migration 007), batch 2 (10 incl. Fisherman's Camp, migrations 008-009), batch 3 (9, migration 010), batch 4 coast (10, migration 011, live and green). 39 draft venues total. db-push-live.yml applies migrations from non-main branches to the live project.
+> 3. Flutter app: DONE, merged (PR #7) (branch step-3-flutter-app, draft PR #7). Done: feed, venue, checkout, split-pay, offline wallet, Weekend Drop, sign-in, Mapbox offline maps; v0.2.0 APK build PASSED; sample venues removed (migration 006, live); real venues imported as status='draft' via scripts/venues_csv_to_sql.py: batch 1 (10, migration 007), batch 2 (10 incl. Fisherman's Camp, migrations 008-009), batch 3 (9, migration 010), batch 4 coast (10, migration 011, live and green). 39 draft venues total. db-push-live.yml applies migrations from non-main branches to the live project.
 >    Audio packs done (v0.4.0+4: my_audio_packs() migration 012, audio-pack signed-URL function, offline just_audio player; no audio uploaded yet, real recordings only).
 >    FCM wired (v0.5.0+5): topic thursday-drop + token save; push turns on once the owner adds repo secrets GOOGLE_SERVICES_JSON_BASE64 (google-services.json for ke.mizani.app) and FCM_SERVICE_ACCOUNT. Stage 3 is code-complete. Drift offline cache done (v0.3.0 APK build passed, CI green, Supabase CLI pinned 3.8.0). Release signing is wired (owner adds keystore secrets).
-> 4. Next.js web: CODE-COMPLETE, awaiting owner review (branch step-4-web, draft PR stacked on step-3-flutter-app). Done: static-export scaffold for Cloudflare Pages, /split/[code] (live progress, M-Pesa STK per share), /scan (offline PWA, Ed25519 verify with cached public key, queued sync, backup codes), /merchant (email+password+TOTP; aal2 enforced in RLS by migration 013; passes, per-date capacity, bookings, gate devices, venue details), /corporate (company/chama groups, KRA PIN, members by email, group bookings, printable invoices), /admin (venues publish/suspend/commission/staff, resident checks, Weekend Drops, audio packs, payouts; admin needs aal2 via migration 015), web.yml (deploys when Cloudflare secrets exist). /book/<slug> web checkout (paid add-ons incl. audio packs). staff Weekend Drop offers, PWA icons. Code-complete; awaiting owner review of PRs #7 and #8.
-> 5. Test and launch: NOT STARTED. Daraja sandbox end-to-end tests, production keys, Play Store listing, ODPC and privacy policy.
+> 4. Next.js web: DONE, merged (PR #8) (branch step-4-web, draft PR stacked on step-3-flutter-app). Done: static-export scaffold for Cloudflare Pages, /split/[code] (live progress, M-Pesa STK per share), /scan (offline PWA, Ed25519 verify with cached public key, queued sync, backup codes), /merchant (email+password+TOTP; aal2 enforced in RLS by migration 013; passes, per-date capacity, bookings, gate devices, venue details), /corporate (company/chama groups, KRA PIN, members by email, group bookings, printable invoices), /admin (venues publish/suspend/commission/staff, resident checks, Weekend Drops, audio packs, payouts; admin needs aal2 via migration 015), web.yml (deploys when Cloudflare secrets exist). /book/<slug> web checkout (paid add-ons incl. audio packs). staff Weekend Drop offers, PWA icons. Code-complete; awaiting owner review of PRs #7 and #8.
+> 5. Test and launch: IN PROGRESS (branch step-5-launch, draft PR). Done: account deletion (delete-account function, app Me → Delete my account, web /account/delete), /privacy (Kenya DPA 2019; company, address, ODPC number and support email come from NEXT_PUBLIC_SELLER_NAME/_ADDRESS, NEXT_PUBLIC_ODPC_REG_NO, NEXT_PUBLIC_SUPPORT_EMAIL and show as pending until set), app v0.6.0+6, docs/PLAY_STORE.md, docs/LAUNCH_CHECKLIST.md, AAB build on manual CI runs. Left (mostly owner): Daraja sandbox end-to-end tests, production keys, Play Store listing, ODPC and privacy policy.
 >
 > DO NEXT, IN ORDER
-> - Owner reviews and merges draft PRs #7 (stage 3) and #8 (stage 4) when happy; merging to main deploys the audio-pack function. Do not link from the app to buy add-ons on the web (Play policy).
-> - Stage 5: Daraja sandbox end-to-end tests (app + /split + /book), production keys, Play Store listing, ODPC and privacy policy.
+> - Stage 5 is now blocked on owner tasks: secrets, business registration, ODPC, Daraja production, first signed venue, terms of service from a lawyer. When the first venue signs: run the LAUNCH_CHECKLIST end-to-end section in sandbox, then production; then Play internal testing. Owner confirms the 18+ age rule in /privacy.
+> - Do not link from the app to buy add-ons on the web (Play policy).
 > - Once Firebase secrets exist, rebuild the APK and confirm a test push to topic thursday-drop arrives.
 > - Recheck before any venue goes live: KWS fees (LN 160/2025) are under a High Court conservatory order but still charged on KWSPay.
 >
