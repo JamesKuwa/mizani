@@ -27,7 +27,8 @@ _Last updated: 2026-12-27 (Step 3 + maps)_
   - Seed: `.github/workflows/seed-samples.yml` loaded the 3 fictional sample venues into the live DB (run succeeded). Version 0.2.0+2; APK run 52051761710 was building at handoff — download artifact `mizani-apk` from Actions.
   - Done by user: Google provider in Supabase, MAPBOX_TOKEN. Still TODO: R2 bucket + repo variable MEDIA_BASE_URL.
 
-## Real venues (user decision 2026-12-27: research our own, step by step, batches of 10)
+## Real venues (user decision 2026-12-27: NO sample venues; research our own real venues, step by step, batches of 10)
+- Replace the samples: delete the 3 `sample-*` venues (and their passes, inventory, addons, drive times) from the live DB via a migration, and strip them from `supabase/seed.sql` (keep origin cities, regions, fx).
 - Write CSVs to `venues/batchN.csv`; columns: name,slug,region_slug,origin_slug,drive_minutes_estimate,lat,lng,address,description,vibes,budget,road,road_notes,best_season,pass_title,pass_kind,published_price_kes,price_basis,phone,website,source_urls,confidence.
 - Never invent facts; prices only as the venue publishes them, with source URL. User reviews each batch, then an importer loads them with `status='draft'` (hidden until the venue signs).
 - Batches: 1 Tigoni/Limuru/Kiambu/Karen/Ngong · 2 Naivasha/Rift · 3 Nanyuki/Machakos/Magadi/Thika · 4 Coast (from Mombasa). Batch 1 not started yet.
