@@ -241,7 +241,12 @@ function DropCard({ drop, passes }: { drop: Drop; passes: PassOpt[] }) {
     <div className="card">
       <strong>{drop.title}</strong>
       <div className="muted">{nairobi(drop.release_at)} to {nairobi(drop.ends_at)} · {drop.notified ? "push sent" : "push not sent yet"}</div>
-      {items.map((i) => <div key={i.pass_id + i.visit_date} className="muted">• {name(i.pass_id)} · {i.visit_date} · {i.discount_bps / 100}% off · {i.claimed}/{i.quantity} claimed</div>)}
+      {items.map((i) => (
+        <div key={i.pass_id + i.visit_date} className="row muted">
+          <span>• {name(i.pass_id)} · {i.visit_date} · {i.discount_bps / 100}% off · {i.claimed}/{i.quantity} claimed</span>
+          {i.claimed === 0 && <a href="#" onClick={async (e) => { e.preventDefault(); await sb().from("flash_drop_items").delete().eq("drop_id", drop.id).eq("pass_id", i.pass_id).eq("visit_date", i.visit_date); load(); }}>Remove</a>}
+        </div>
+      ))}
       <select value={pass} onChange={(e) => setPass(e.target.value)} style={{ marginTop: 8 }}>
         <option value="">Choose an active pass…</option>
         {passes.map((p) => <option key={p.id} value={p.id}>{p.venues?.name}: {p.title}</option>)}

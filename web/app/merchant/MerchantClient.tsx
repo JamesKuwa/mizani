@@ -7,7 +7,7 @@ import { kes, nairobi } from "@/lib/format";
 import { todayEat } from "@/lib/scanner";
 
 type StaffVenue = { venue_id: string; role: string; name: string; status: string };
-type Tab = "inventory" | "bookings" | "scanners" | "details";
+type Tab = "inventory" | "bookings" | "drops" | "scanners" | "details";
 
 export default function MerchantClient() {
   const auth = useStaffSession("/merchant/");
@@ -46,14 +46,15 @@ export default function MerchantClient() {
         <span className="pill">{venue.status === "live" ? "Live" : "Draft: hidden until signed"}</span>
       </div>
       <div className="row" style={{ gap: 8, margin: "12px 0", flexWrap: "wrap" }}>
-        {(["inventory", "bookings", ...(manager ? ["scanners", "details"] : [])] as Tab[]).map((t) => (
+        {(["inventory", "bookings", ...(manager ? ["drops", "scanners", "details"] : [])] as Tab[]).map((t) => (
           <button key={t} style={{ width: "auto", background: tab === t ? "#0f5c4a" : "#8a9a93" }} onClick={() => setTab(t)}>
-            {{ inventory: "Passes & dates", bookings: "Bookings", scanners: "Gate scanners", details: "Venue details" }[t]}
+            {{ inventory: "Passes & dates", bookings: "Bookings", drops: "Weekend Drops", scanners: "Gate scanners", details: "Venue details" }[t]}
           </button>
         ))}
       </div>
       {tab === "inventory" && <Inventory venueId={venue.venue_id} canEdit={manager} />}
       {tab === "bookings" && <Bookings venueId={venue.venue_id} />}
+      {tab === "drops" && <DropOffers venueId={venue.venue_id} />}
       {tab === "scanners" && <Scanners venueId={venue.venue_id} />}
       {tab === "details" && <Details venueId={venue.venue_id} />}
       {venues.length > 1 && <p><a href="#" onClick={(e) => { e.preventDefault(); setVenue(null); }}>Switch venue</a></p>}
@@ -286,5 +287,70 @@ function Details({ venueId }: { venueId: string }) {
       <button onClick={save}>Save details</button>
       {msg && <p className="muted">{msg}</p>}
     </div>
+  );
+}
+
+// ───────── Offer passes to Thursday Weekend Drops ─────────
+function DropOffers({ venueId }: { venueId: string }) {
+  const [drops, setDrops] = useState<{ id: string; title: string; release_at: string; ends_at: string }[]>([]);
+  const [passes, setPasses] = useState<{ id: string; title: string }[]>([]);
+  const [items, setItems] = useState<{ drop_id: string; pass_id: string; visit_date: string; discount_bps: number; quantity: number; claimed: number }[]>([]);
+  const [f, setF] = useState({ drop: "", pass: "", date: todayEat(), pct: "20", qty: "5" });
+  const [err, setErr] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    const [{ data: d }, { data: p }] = await Promise.all([
+      sb().from("flash_drops").select("id,title,release_at,ends_at").gt("ends_at", new Date().toISOString()).order("release_at"),
+      sb().from("passes").select("id,title").eq("venue_id", venueId).eq("active", true),
+    ]);
+    setDrops((d ?? []) as typeof drops);
+    const ps = (p ?? []) as typeof passes;
+    setPasses(ps);
+    if (ps.length) {
+      const { data: i } = await sb().from("flash_drop_items").select("drop_id,pass_id,visit_date,discount_bps,quantity,claimed").in("pass_id", ps.map((x) => x.id));
+      setItems((i ?? []) as typeof items);
+    }
+  }, [venueId]);
+  useEffect(() => { load(); }, [load]);
+  async function offer() {
+    setErr(null);
+    const pct = Number(f.pct), qty = Number(f.qty);
+    if (!(pct >= 5 && pct <= 60)) return setErr("Discount must be 5% to 60%.");
+    if (!(qty > 0)) return setErr("Quantity must be at least 1.");
+    const { error } = await sb().from("flash_drop_items").insert({ drop_id: f.drop, pass_id: f.pass, visit_date: f.date, discount_bps: Math.round(pct * 100), quantity: qty });
+    if (error) return setErr(error.message);
+    load();
+  }
+  const title = (id: string) => passes.find((p) => p.id === id)?.title ?? id;
+  return (
+    <>
+      <div className="card">
+        <strong>Offer a pass to a Weekend Drop</strong>
+        <p className="muted">Drops release on Thursdays and push to every Mizani user. Offer spare capacity at 5% to 60% off; Mizani reviews before release.</p>
+        {!drops.length ? <p className="muted">No upcoming drops yet.</p> : (
+          <>
+            <select value={f.drop} onChange={(e) => setF({ ...f, drop: e.target.value })}>
+              <option value="">Choose a drop…</option>
+              {drops.map((d) => <option key={d.id} value={d.id}>{d.title} · {nairobi(d.release_at)}</option>)}
+            </select>
+            <select value={f.pass} onChange={(e) => setF({ ...f, pass: e.target.value })} style={{ marginTop: 8 }}>
+              <option value="">Choose a pass…</option>
+              {passes.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+            </select>
+            <div className="row" style={{ gap: 8 }}>
+              <input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
+              <input placeholder="% off" value={f.pct} onChange={(e) => setF({ ...f, pct: e.target.value })} />
+              <input placeholder="Qty" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} />
+            </div>
+            <button disabled={!f.drop || !f.pass} onClick={offer}>Offer</button>
+          </>
+        )}
+        {err && <p className="err">{err}</p>}
+      </div>
+      {items.map((i) => (
+        <div className="card" key={i.drop_id + i.pass_id + i.visit_date}>
+          {title(i.pass_id)} · {i.visit_date} · {i.discount_bps / 100}% off · {i.claimed}/{i.quantity} claimed
+        </div>
+      ))}
+    </>
   );
 }
