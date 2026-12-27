@@ -8,7 +8,9 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@noble/ed25519": "^2.3.0",
     "@supabase/supabase-js": "^2.47.0",
+    "html5-qrcode": "^2.3.9",
     "next": "^15.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
