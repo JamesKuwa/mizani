@@ -67,3 +67,17 @@ jobs:
             mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
             mobile/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
           retention-days: 30
+      - name: Build Play Store bundle (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          flutter build appbundle --release \
+            --dart-define=SUPABASE_ANON_KEY=$ANON_KEY \
+            --dart-define=MAPBOX_TOKEN=${{ secrets.MAPBOX_TOKEN || vars.MAPBOX_TOKEN }} \
+            --dart-define=MEDIA_BASE_URL=${{ vars.MEDIA_BASE_URL }} \
+            --dart-define=WEB_BASE_URL=${{ vars.WEB_BASE_URL || 'https://mizani.pages.dev' }}
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: mizani-aab
+          path: mobile/build/app/outputs/bundle/release/app-release.aab
+          retention-days: 30

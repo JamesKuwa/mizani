@@ -55,5 +55,5 @@ Mapbox) count as processors, not "sharing", under Play's definitions.
 ## Release steps
 1. Repo secrets set: keystore (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_PASSWORD, ANDROID_KEY_ALIAS), MAPBOX_TOKEN, GOOGLE_SERVICES_JSON_BASE64.
 2. Bump `version:` in `mobile/pubspec.yaml`, push; the Android workflow builds release APKs.
-3. Play needs an **AAB** for new apps: run `flutter build appbundle --release` with the same `--dart-define`s (add a CI step when publishing starts).
+3. Play needs an **AAB**: run the "Android APK" workflow manually (Actions → Run workflow); it also uploads `mizani-aab`.
 4. Enrol in Play App Signing; upload to Internal testing first, then Closed testing (new personal developer accounts must run a closed test with at least 12 testers for 14 days before production).
