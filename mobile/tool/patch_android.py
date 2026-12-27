@@ -63,3 +63,28 @@ val keystoreProperties = Properties().apply {
         s = s.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
         kts.write_text(s)
         print("release signing enabled")
+
+# Firebase (FCM): only when CI wrote android/app/google-services.json from the
+# GOOGLE_SERVICES_JSON_BASE64 repo secret. Without it the app builds and skips push.
+gs = root / "google-services.json"
+if gs.exists():
+    settings = root.parent / "settings.gradle.kts"
+    if settings.exists():
+        st = settings.read_text()
+        if "com.google.gms.google-services" not in st:
+            st = re.sub(r"(plugins\s*\{)", r'\1\n    id("com.google.gms.google-services") version "4.4.2" apply false', st, count=1)
+            settings.write_text(st)
+    kts = root / "build.gradle.kts"
+    if kts.exists():
+        s2 = kts.read_text()
+        if "com.google.gms.google-services" not in s2:
+            s2 = re.sub(r"(plugins\s*\{[^}]*?)\n\}", r'\1\n    id("com.google.gms.google-services")\n}', s2, count=1)
+            kts.write_text(s2)
+    m2 = root / "src" / "main" / "AndroidManifest.xml"
+    ms = m2.read_text()
+    if "POST_NOTIFICATIONS" not in ms:
+        ms = ms.replace("<application", '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application', 1)
+        m2.write_text(ms)
+    print("firebase: google-services plugin applied")
+else:
+    print("firebase: no google-services.json, push disabled in this build")
