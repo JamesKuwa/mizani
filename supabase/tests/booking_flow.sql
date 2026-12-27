@@ -157,5 +157,27 @@ do $$ begin
   assert (select capacity from pass_inventory where pass_id=(select pass_id from ctx) and visit_date=(select d from ctx)+1) = 25, 'aal2 sets capacity';
 end $$;
 
+-- 10) corporate: creator becomes owner, KRA PIN format, add member by email, invoice for admins only
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+do $$ begin
+  begin
+    insert into groups (type, name, kra_pin, created_by) values ('company','TEST Co','BAD','00000000-0000-0000-0000-000000000001');
+    assert false, 'bad KRA PIN must fail';
+  exception when check_violation then null; end;
+end $$;
+insert into groups (type, name, kra_pin, created_by) values ('company','TEST Co','P051234567X','00000000-0000-0000-0000-000000000001');
+create temp table g1 as select id from groups where name = 'TEST Co';
+select add_group_member_by_email((select id from g1), 'X@mizani.test');
+create temp table cb as select * from create_booking((select pass_id from ctx),(select d from ctx)+2,1,1,'resident','corporate',null,'{}',(select id from g1));
+do $$ begin
+  assert (select count(*) from group_roster((select id from g1))) = 2, 'owner + member';
+  assert (select role from group_members where group_id=(select id from g1) and user_id='00000000-0000-0000-0000-000000000001') = 'owner', 'creator is owner';
+  assert group_invoice((select id from cb))->'group'->>'kra_pin' = 'P051234567X', 'owner gets invoice';
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000009","role":"authenticated"}', true);
+do $$ begin assert group_invoice((select id from cb)) is null, 'plain member gets no invoice'; end $$;
+reset role;
+
 select 'ALL BOOKING TESTS PASSED' as result;
 rollback;
